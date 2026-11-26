@@ -16,7 +16,7 @@ void jieshou(const std_msgs::msg::Float64 &xiaoxi)
 
 if(xiaoxi.data<=2)
 {xiaobai.speed=0;
-    xiaobai.turn=0.5;
+    xiaobai.turn=1.5;
 std::cout<<"小白遇障左转，speed: "<<xiaobai.speed<<" turn: "<<xiaobai.turn<<std::endl;
 
 }
@@ -46,7 +46,7 @@ int main(int a,char** b)
 {rclcpp::init(a,b);
     auto node=rclcpp::Node::make_shared("jiedian");
     fasong=node->create_publisher<geometry_msgs::msg::Twist>(
-        "cmd_vel",
+        "/turtle1/cmd_vel",
         10
     );
     auto subscriber=node->create_subscription<std_msgs::msg::Float64>(
