@@ -9,7 +9,8 @@ endif()
 find_package(ament_cmake REQUIRED)
 find_package(rclcpp REQUIRED)
 find_package(std_msgs REQUIRED)
-find_package(geometry_msgs REQUIRED)   # ← 移到这里
+find_package(geometry_msgs REQUIRED) 
+find_package(turtlesim REQUIRED)  # ← 移到这里
 
 add_executable(hello_node src/hello_node.cpp)
 add_executable(robot_publisher src/robot_publisher.cpp)
@@ -30,6 +31,7 @@ ament_target_dependencies(
   "rclcpp"
   "std_msgs"
   "geometry_msgs"
+  "turtlesim"
 )
 
 # robot_node 也需要声明依赖；如果它实际用不到 geometry_msgs，可以删掉对应项
@@ -38,6 +40,8 @@ ament_target_dependencies(
   "rclcpp"
   "std_msgs"
   "geometry_msgs"
+  "turtlesim"
+
 )
 
 install(TARGETS
