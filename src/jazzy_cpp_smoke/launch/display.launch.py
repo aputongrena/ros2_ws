@@ -6,6 +6,7 @@ from launch_ros.actions import Node
 def generate_launch_description():
     pkg_dir = get_package_share_directory('jazzy_cpp_smoke')
     urdf_file = os.path.join(pkg_dir, 'urdf', 'xiaobai.urdf')
+    rviz_file = os.path.join(pkg_dir, 'rviz', 'xiaobai.rviz')
     with open(urdf_file, 'r') as f:
         robot_desc = f.read()
 
@@ -17,7 +18,7 @@ def generate_launch_description():
         ),
         Node(
             package='rviz2',
-            executable='rviz2'
+            executable='rviz2',
+            arguments=['-d', rviz_file]
         )
     ])
-    
