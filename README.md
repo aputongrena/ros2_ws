@@ -75,3 +75,5 @@ ros2_ws/
 本仓库在 Windows 侧完成 Git 初始化，实际编译与运行需在 Ubuntu 24.04 + ROS 2 Jazzy 环境中进行（`run.sh` 为 Bash 脚本）。
 ## 运行效果图
 [images/day13.png]
+[images/day16_gazebo.png]
+[images/day16_gazebo_wide.png]
