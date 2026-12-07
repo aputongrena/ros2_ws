@@ -114,6 +114,7 @@
       <wheel_separation>0.34</wheel_separation>
       <wheel_radius>0.06</wheel_radius>
       <topic>/cmd_vel</topic>
+      <odom_topic>/odom</odom_topic>
     </plugin>
   </gazebo>
 

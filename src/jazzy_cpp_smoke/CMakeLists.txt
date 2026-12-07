@@ -10,7 +10,8 @@ find_package(ament_cmake REQUIRED)
 find_package(rclcpp REQUIRED)
 find_package(std_msgs REQUIRED)
 find_package(geometry_msgs REQUIRED) 
-find_package(turtlesim REQUIRED)  # ← 移到这里
+find_package(turtlesim REQUIRED) 
+find_package(nav_msgs REQUIRED) 
 
 add_executable(hello_node src/hello_node.cpp)
 add_executable(robot_publisher src/robot_publisher.cpp)
@@ -41,6 +42,7 @@ ament_target_dependencies(
   "std_msgs"
   "geometry_msgs"
   "turtlesim"
+  "nav_msgs"
 
 )
 
