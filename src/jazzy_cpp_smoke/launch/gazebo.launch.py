@@ -1,7 +1,7 @@
 import os
 from ament_index_python.packages import get_package_share_directory
 from launch import LaunchDescription
-from launch.actions import IncludeLaunchDescription
+from launch.actions import IncludeLaunchDescription, SetEnvironmentVariable
 from launch.launch_description_sources import PythonLaunchDescriptionSource
 from launch_ros.actions import Node
 
@@ -10,6 +10,13 @@ def generate_launch_description():
     urdf_file = os.path.join(pkg_dir, 'urdf', 'xiaobai.urdf')
     with open(urdf_file, 'r') as f:
         robot_desc = f.read()
+
+    # 0. 让 Gazebo 认得 package:// 网格：URDF 里的 package:// 会被 sdformat 改写成
+    #    model://<包名>/meshes/xxx，解析时按 GZ_SIM_RESOURCE_PATH 逐级查找。
+    #    install/share 目录的「上一级」即 .../install/jazzy_cpp_smoke/share
+    share_parent = os.path.dirname(pkg_dir)
+    existing = os.environ.get('GZ_SIM_RESOURCE_PATH', '')
+    gz_resource_path = share_parent + (':' + existing if existing else '')
 
     # 1. 启动 Gazebo Harmonic 3D 物理世界（-r 自动开始仿真）
     gazebo = IncludeLaunchDescription(
@@ -41,4 +48,7 @@ def generate_launch_description():
          '/odom@nav_msgs/msg/Odometry@gz.msgs.Odometry']
     )
 
-    return LaunchDescription([gazebo, rsp, spawn, bridge])
+    return LaunchDescription([
+        SetEnvironmentVariable('GZ_SIM_RESOURCE_PATH', gz_resource_path),
+        gazebo, rsp, spawn, bridge,
+    ])
