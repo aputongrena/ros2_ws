@@ -1,7 +1,7 @@
 #include <iostream>
 #include <rclcpp/rclcpp.hpp>
 #include <geometry_msgs/msg/twist.hpp>
-#include <nav_msgs/msg/odometry.hpp>
+#include <sensor_msgs/msg/laser_scan.hpp>
 
 class Robot
 {public:
@@ -11,18 +11,19 @@ double turn=0;};
 Robot xiaobai;
 rclcpp::Publisher<geometry_msgs::msg::Twist>::SharedPtr fasong;
 
-void jieshou(const nav_msgs::msg::Odometry &xiaoxi)
-{double x=xiaoxi.pose.pose.position.x;
-    if(x<3.0)
-{xiaobai.speed=0.5;
-    xiaobai.turn=0.0;
-std::cout<<"小白前进中，已行驶 x="<<x<<" 米"<<std::endl;}
-    
-    else
+void jieshou(const sensor_msgs::msg::LaserScan &xiaoxi)
+{int mid=xiaoxi.ranges.size()/2;
+    double qian=xiaoxi.ranges[mid];
+    if(qian<1.5)    
 {xiaobai.speed=0;
+xiaobai.turn=0;
+std::cout<<"雷达发现前方有墙！距离="<<qian<<" 米，紧急刹车"<<std::endl;}
+else
+{xiaobai.speed=0.5;
     xiaobai.turn=0;
-std::cout<<"已到达 3 米目标点！x="<<x<<" 米，自动刹停"<<std::endl;}    
+std::cout<<"前方畅通，雷达距离="<<qian<<" 米，继续前进"<<std::endl;
 
+}
 
 geometry_msgs::msg::Twist huifu;
 huifu.linear.x=xiaobai.speed;
@@ -38,12 +39,12 @@ int main(int a,char** b)
         "/cmd_vel",
         10
     );
-    auto subscriber=node->create_subscription<nav_msgs::msg::Odometry>(
-        "/odom",
+    auto subscriber=node->create_subscription<sensor_msgs::msg::LaserScan>(
+        "/scan",
         10,
         jieshou
     );
-std::cout<<"jiedian已启动，正在等待 Gazebo 里程计 /odom..."<<std::endl;
+std::cout<<"jiedian已启动，正在等待 Gazebo 激光雷达 /scan..."<<std::endl;
 rclcpp::spin(node);
 fasong.reset();
     rclcpp::shutdown();

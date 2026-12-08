@@ -8,6 +8,7 @@ from launch_ros.actions import Node
 def generate_launch_description():
     pkg_dir = get_package_share_directory('jazzy_cpp_smoke')
     urdf_file = os.path.join(pkg_dir, 'urdf', 'xiaobai.urdf')
+    world_file = os.path.join(pkg_dir, 'worlds', 'xiaobai_world.sdf')
     with open(urdf_file, 'r') as f:
         robot_desc = f.read()
 
@@ -19,11 +20,12 @@ def generate_launch_description():
     gz_resource_path = share_parent + (':' + existing if existing else '')
 
     # 1. 启动 Gazebo Harmonic 3D 物理世界（-r 自动开始仿真）
+    #    世界文件自带地面、太阳、障碍墙，以及 sensors 系统（雷达要靠它才出数据）
     gazebo = IncludeLaunchDescription(
         PythonLaunchDescriptionSource(
             os.path.join(get_package_share_directory('ros_gz_sim'), 'launch', 'gz_sim.launch.py')
         ),
-        launch_arguments={'gz_args': '-r empty.sdf'}.items()
+        launch_arguments={'gz_args': '-r ' + world_file}.items()
     )
 
     # 2. 广播小车图纸
@@ -40,12 +42,13 @@ def generate_launch_description():
         arguments=['-topic', 'robot_description', '-name', 'xiaobai', '-z', '0.15']
     )
 
-    # 4. 架起 ROS2 与 Gazebo 的 /cmd_vel 方向盘桥梁
+    # 4. 架起 ROS2 与 Gazebo 的桥梁：速度指令、里程计、激光雷达
     bridge = Node(
         package='ros_gz_bridge',
         executable='parameter_bridge',
         arguments=['/cmd_vel@geometry_msgs/msg/Twist@gz.msgs.Twist',
-         '/odom@nav_msgs/msg/Odometry@gz.msgs.Odometry']
+         '/odom@nav_msgs/msg/Odometry@gz.msgs.Odometry',
+         '/scan@sensor_msgs/msg/LaserScan@gz.msgs.LaserScan']
     )
 
     return LaunchDescription([

@@ -11,7 +11,8 @@ find_package(rclcpp REQUIRED)
 find_package(std_msgs REQUIRED)
 find_package(geometry_msgs REQUIRED) 
 find_package(turtlesim REQUIRED) 
-find_package(nav_msgs REQUIRED) 
+find_package(nav_msgs REQUIRED)
+find_package(sensor_msgs REQUIRED) 
 
 add_executable(hello_node src/hello_node.cpp)
 add_executable(robot_publisher src/robot_publisher.cpp)
@@ -43,6 +44,7 @@ ament_target_dependencies(
   "geometry_msgs"
   "turtlesim"
   "nav_msgs"
+  "sensor_msgs"
 
 )
 
@@ -57,6 +59,7 @@ install(DIRECTORY
   urdf
   rviz
   meshes
+  worlds
   DESTINATION share/${PROJECT_NAME}
 )
 

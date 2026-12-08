@@ -132,6 +132,31 @@
     <origin xyz="0.0 0 0.115"/>
   </joint>
 
+  <!-- 5.1 车顶 2D 激光雷达传感器（由 worlds 里的 gz-sim-sensors-system 驱动，话题 /scan） -->
+  <gazebo reference="laser_link">
+    <sensor name="lidar" type="gpu_lidar">
+      <topic>/scan</topic>
+      <update_rate>10</update_rate>
+      <always_on>1</always_on>
+      <visualize>true</visualize>
+      <ray>
+        <scan>
+          <horizontal>
+            <samples>181</samples>
+            <resolution>1</resolution>
+            <min_angle>-1.5708</min_angle>
+            <max_angle>1.5708</max_angle>
+          </horizontal>
+        </scan>
+        <range>
+          <min>0.15</min>
+          <max>12.0</max>
+          <resolution>0.01</resolution>
+        </range>
+      </ray>
+    </sensor>
+  </gazebo>
+
   <!-- 6. Gazebo 差速电机驱动插件（保留 /cmd_vel 与 /odom 接口不变） -->
   <gazebo>
     <plugin filename="gz-sim-diff-drive-system" name="gz::sim::systems::DiffDrive">
