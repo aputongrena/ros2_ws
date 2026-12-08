@@ -106,18 +106,9 @@
     <mu2>0.001</mu2>
   </gazebo>
 
-  <!-- 5. 车顶顶置激光雷达（阿波罗黑蓝雷达造型，保留 laser_link 名称供后续雷达使用）
-       z=0.115：雷达底面 0.115-0.0275=0.0875，正好压在车顶 0.0884 上，不再悬空 -->
+  <!-- 5. 车顶顶置激光雷达（外观已删除，保留 laser_link 供 /scan 传感器与 TF 使用）
+       z=0.115：雷达碰撞体底面 0.115-0.0275=0.0875，正好压在车顶 0.0884 上，不再悬空 -->
   <link name="laser_link">
-    <visual>
-      <geometry><cylinder radius="0.055" length="0.055"/></geometry>
-      <material name="lidar_body"><color rgba="0.12 0.14 0.18 1.0"/></material>
-    </visual>
-    <visual>
-      <origin xyz="0 0 0.029"/>
-      <geometry><cylinder radius="0.052" length="0.008"/></geometry>
-      <material name="apollo_blue"><color rgba="0.15 0.55 0.95 1.0"/></material>
-    </visual>
     <collision>
       <geometry><cylinder radius="0.055" length="0.055"/></geometry>
     </collision>
