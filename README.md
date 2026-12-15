@@ -77,3 +77,5 @@ ros2_ws/
 [images/day13.png]
 [images/day16_gazebo.png]
 [images/day16_gazebo_wide.png]
+### ROS2 Day 19（Slam Toolbox 2D 实时建图）
+[images/day19_slam.png]

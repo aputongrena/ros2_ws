@@ -127,6 +127,10 @@
   <gazebo reference="laser_link">
     <sensor name="lidar" type="gpu_lidar">
       <topic>/scan</topic>
+      <!-- 显式指定雷达消息 frame_id 为 laser_link，
+           避免 Gazebo 默认发出带模型命名空间的 xiaobai/laser_link，
+           导致 TF 树中找不到雷达坐标系 -->
+      <gz_frame_id>laser_link</gz_frame_id>
       <update_rate>10</update_rate>
       <always_on>1</always_on>
       <visualize>true</visualize>
@@ -157,6 +161,13 @@
       <wheel_radius>0.065</wheel_radius>
       <topic>/cmd_vel</topic>
       <odom_topic>/odom</odom_topic>
+      <!-- 里程计与 TF 坐标系：父帧 odom；
+           child_frame_id 严格等于 URDF 根 link 名 base_link；
+           里程计 TF 以 gz.msgs.Pose_V 发布到 /tf，
+           再由 ros_gz_bridge 转换给 ROS /tf -->
+      <frame_id>odom</frame_id>
+      <child_frame_id>base_link</child_frame_id>
+      <tf_topic>/tf</tf_topic>
     </plugin>
   </gazebo>
 

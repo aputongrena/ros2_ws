@@ -32,7 +32,10 @@ def generate_launch_description():
     rsp = Node(
         package='robot_state_publisher',
         executable='robot_state_publisher',
-        parameters=[{'robot_description': robot_desc}]
+        parameters=[{
+            'robot_description': robot_desc,
+            'use_sim_time': True,
+        }]
     )
 
     # 3. 把小车投放到 Gazebo 地面上
@@ -48,7 +51,11 @@ def generate_launch_description():
         executable='parameter_bridge',
         arguments=['/cmd_vel@geometry_msgs/msg/Twist@gz.msgs.Twist',
          '/odom@nav_msgs/msg/Odometry@gz.msgs.Odometry',
-         '/scan@sensor_msgs/msg/LaserScan@gz.msgs.LaserScan']
+         '/scan@sensor_msgs/msg/LaserScan@gz.msgs.LaserScan',
+         # [ 方向 = GZ -> ROS：仿真时钟（所有 use_sim_time 节点依赖 /clock）
+         '/clock@rosgraph_msgs/msg/Clock[gz.msgs.Clock',
+         # 差速插件 odom->base_link 的 TF（gz.msgs.Pose_V -> TFMessage）
+         '/tf@tf2_msgs/msg/TFMessage[gz.msgs.Pose_V']
     )
 
     return LaunchDescription([

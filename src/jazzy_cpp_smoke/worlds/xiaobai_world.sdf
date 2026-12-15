@@ -70,8 +70,123 @@
       </link>
     </model>
 
-    <!-- 障碍墙：超跑正前方 x=3.5，宽 3 m（y 向）、高 1 m（z 向）、厚 0.2 m（x 向），红色静态 -->
-    <model name="obstacle_wall">
+    <!-- ===================== 四面外墙：10m x 10m 封闭房间 =====================
+         墙中心线位于 x=±5 / y=±5，墙厚 0.2m、高 1.2m，底面 z=0（pose z=0.6）。
+         东/西墙沿 y 方向长 10.2m，南/北墙沿 x 方向长 10.0m，墙角轻微交叠无缝隙。 -->
+
+    <!-- 东墙 x=+5 -->
+    <model name="wall_east">
+      <static>true</static>
+      <pose>5 0 0.6 0 0 0</pose>
+      <link name="link">
+        <collision name="collision">
+          <geometry>
+            <box>
+              <size>0.2 10.2 1.2</size>
+            </box>
+          </geometry>
+        </collision>
+        <visual name="visual">
+          <geometry>
+            <box>
+              <size>0.2 10.2 1.2</size>
+            </box>
+          </geometry>
+          <material>
+            <ambient>0.72 0.74 0.80 1</ambient>
+            <diffuse>0.72 0.74 0.80 1</diffuse>
+            <specular>0.2 0.2 0.2 1</specular>
+          </material>
+        </visual>
+      </link>
+    </model>
+
+    <!-- 西墙 x=-5 -->
+    <model name="wall_west">
+      <static>true</static>
+      <pose>-5 0 0.6 0 0 0</pose>
+      <link name="link">
+        <collision name="collision">
+          <geometry>
+            <box>
+              <size>0.2 10.2 1.2</size>
+            </box>
+          </geometry>
+        </collision>
+        <visual name="visual">
+          <geometry>
+            <box>
+              <size>0.2 10.2 1.2</size>
+            </box>
+          </geometry>
+          <material>
+            <ambient>0.72 0.74 0.80 1</ambient>
+            <diffuse>0.72 0.74 0.80 1</diffuse>
+            <specular>0.2 0.2 0.2 1</specular>
+          </material>
+        </visual>
+      </link>
+    </model>
+
+    <!-- 北墙 y=+5 -->
+    <model name="wall_north">
+      <static>true</static>
+      <pose>0 5 0.6 0 0 0</pose>
+      <link name="link">
+        <collision name="collision">
+          <geometry>
+            <box>
+              <size>10.0 0.2 1.2</size>
+            </box>
+          </geometry>
+        </collision>
+        <visual name="visual">
+          <geometry>
+            <box>
+              <size>10.0 0.2 1.2</size>
+            </box>
+          </geometry>
+          <material>
+            <ambient>0.72 0.74 0.80 1</ambient>
+            <diffuse>0.72 0.74 0.80 1</diffuse>
+            <specular>0.2 0.2 0.2 1</specular>
+          </material>
+        </visual>
+      </link>
+    </model>
+
+    <!-- 南墙 y=-5 -->
+    <model name="wall_south">
+      <static>true</static>
+      <pose>0 -5 0.6 0 0 0</pose>
+      <link name="link">
+        <collision name="collision">
+          <geometry>
+            <box>
+              <size>10.0 0.2 1.2</size>
+            </box>
+          </geometry>
+        </collision>
+        <visual name="visual">
+          <geometry>
+            <box>
+              <size>10.0 0.2 1.2</size>
+            </box>
+          </geometry>
+          <material>
+            <ambient>0.72 0.74 0.80 1</ambient>
+            <diffuse>0.72 0.74 0.80 1</diffuse>
+            <specular>0.2 0.2 0.2 1</specular>
+          </material>
+        </visual>
+      </link>
+    </model>
+
+    <!-- ===================== 内部障碍物（不对称布局，利于激光特征匹配） =====================
+         所有障碍物距原点 (0,0) 的最近表面均 > 2m，给 xiaobai 出生与原地自转留空。 -->
+
+    <!-- 障碍 1：保留原有红色长墙，位于 x=3.5，宽 3m（y 向）、高 1m、厚 0.2m -->
+    <model name="obstacle_wall_red">
       <static>true</static>
       <pose>3.5 0 0.5 0 0 0</pose>
       <link name="link">
@@ -92,6 +207,87 @@
             <ambient>0.8 0.05 0.05 1</ambient>
             <diffuse>0.9 0.1 0.1 1</diffuse>
             <specular>0.3 0.3 0.3 1</specular>
+          </material>
+        </visual>
+      </link>
+    </model>
+
+    <!-- 障碍 2：斜向黄色隔断墙，中心 (-3.2, 1.8)，绕 z 偏转 0.5 rad -->
+    <model name="partition_wall">
+      <static>true</static>
+      <pose>-3.2 1.8 0.5 0 0 0.5</pose>
+      <link name="link">
+        <collision name="collision">
+          <geometry>
+            <box>
+              <size>2.4 0.15 1.0</size>
+            </box>
+          </geometry>
+        </collision>
+        <visual name="visual">
+          <geometry>
+            <box>
+              <size>2.4 0.15 1.0</size>
+            </box>
+          </geometry>
+          <material>
+            <ambient>0.95 0.72 0.15 1</ambient>
+            <diffuse>0.95 0.72 0.15 1</diffuse>
+            <specular>0.3 0.3 0.3 1</specular>
+          </material>
+        </visual>
+      </link>
+    </model>
+
+    <!-- 障碍 3：蓝色方柱，中心 (-2.8, -2.6)，0.5m x 0.5m、高 1.1m -->
+    <model name="square_pillar">
+      <static>true</static>
+      <pose>-2.8 -2.6 0.55 0 0 0</pose>
+      <link name="link">
+        <collision name="collision">
+          <geometry>
+            <box>
+              <size>0.5 0.5 1.1</size>
+            </box>
+          </geometry>
+        </collision>
+        <visual name="visual">
+          <geometry>
+            <box>
+              <size>0.5 0.5 1.1</size>
+            </box>
+          </geometry>
+          <material>
+            <ambient>0.20 0.45 0.80 1</ambient>
+            <diffuse>0.25 0.55 0.90 1</diffuse>
+            <specular>0.3 0.3 0.3 1</specular>
+          </material>
+        </visual>
+      </link>
+    </model>
+
+    <!-- 障碍 4：棕色箱子，中心 (2.2, -3.0)，0.7m x 0.7m、高 0.6m -->
+    <model name="crate_box">
+      <static>true</static>
+      <pose>2.2 -3.0 0.3 0 0 0.2</pose>
+      <link name="link">
+        <collision name="collision">
+          <geometry>
+            <box>
+              <size>0.7 0.7 0.6</size>
+            </box>
+          </geometry>
+        </collision>
+        <visual name="visual">
+          <geometry>
+            <box>
+              <size>0.7 0.7 0.6</size>
+            </box>
+          </geometry>
+          <material>
+            <ambient>0.55 0.35 0.18 1</ambient>
+            <diffuse>0.62 0.40 0.20 1</diffuse>
+            <specular>0.25 0.25 0.25 1</specular>
           </material>
         </visual>
       </link>
