@@ -49,9 +49,9 @@ def generate_launch_description():
     bridge = Node(
         package='ros_gz_bridge',
         executable='parameter_bridge',
-        arguments=['/cmd_vel@geometry_msgs/msg/Twist@gz.msgs.Twist',
-         '/odom@nav_msgs/msg/Odometry@gz.msgs.Odometry',
-         '/scan@sensor_msgs/msg/LaserScan@gz.msgs.LaserScan',
+        arguments=['/cmd_vel@geometry_msgs/msg/Twist]gz.msgs.Twist',
+         '/odom@nav_msgs/msg/Odometry[gz.msgs.Odometry',
+         '/scan@sensor_msgs/msg/LaserScan[gz.msgs.LaserScan',
          # [ 方向 = GZ -> ROS：仿真时钟（所有 use_sim_time 节点依赖 /clock）
          '/clock@rosgraph_msgs/msg/Clock[gz.msgs.Clock',
          # 差速插件 odom->base_link 的 TF（gz.msgs.Pose_V -> TFMessage）
@@ -59,6 +59,9 @@ def generate_launch_description():
     )
 
     return LaunchDescription([
-        SetEnvironmentVariable('GZ_SIM_RESOURCE_PATH', gz_resource_path),
+        # WSL2 上 CycloneDDS 强制绑定无组播能力的 lo，会导致 BEST_EFFORT 雷达流不收包；
+        # 本包仿真与 Nav2 子进程统一使用 Fast DDS 本机发现。
+        SetEnvironmentVariable('RMW_IMPLEMENTATION', 'rmw_fastrtps_cpp'),
+    SetEnvironmentVariable('GZ_SIM_RESOURCE_PATH', gz_resource_path),
         gazebo, rsp, spawn, bridge,
     ])

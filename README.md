@@ -79,3 +79,6 @@ ros2_ws/
 [images/day16_gazebo_wide.png]
 ### ROS2 Day 19（Slam Toolbox 2D 实时建图）
 [images/day19_slam.png]
+
+### ROS2 Day 20（Nav2 自主路径规划与绕障导航）
+[images/day20_nav2.png]
