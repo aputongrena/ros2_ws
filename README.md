@@ -81,4 +81,6 @@ ros2_ws/
 [images/day19_slam.png]
 
 ### ROS2 Day 20（Nav2 自主路径规划与绕障导航）
+[images/day20_gazebo.png]
 [images/day20_nav2.png]
+[images/day20_nav2_reached.png]
