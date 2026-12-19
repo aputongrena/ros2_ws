@@ -13,19 +13,29 @@ Robot xiaobai;
 rclcpp::Publisher<geometry_msgs::msg::Twist>::SharedPtr fasong;
 
 void jieshou(const sensor_msgs::msg::LaserScan &xiaoxi)
-{int mid=xiaoxi.ranges.size()/2;
-    double qian=xiaoxi.ranges[mid];
-    if(qian<1.5)
+{int n=xiaoxi.ranges.size();
+double qian=xiaoxi.ranges[n/2];
+double you=xiaoxi.ranges[n/4];
+double zuo=xiaoxi.ranges[3*n/4];
+
+if(qian<1.5)
 {xiaobai.speed=0;
-xiaobai.turn=0;
+if(zuo>=you)
+
+{xiaobai.turn=0.8;
 if(xiaobai.zhuangtai!=2)
-{std::cout<<"雷达发现前方有墙！距离="<<qian<<" 米，紧急刹车"<<std::endl;
+{std::cout<<"前方有墙，左边更空，左转绕行！"<<std::endl;
 xiaobai.zhuangtai=2;}}
+else
+{xiaobai.turn=-0.8 ;
+if(xiaobai.zhuangtai!=3)
+{std::cout<<"前方有墙，右边更空，右转绕行！"<<std::endl;
+xiaobai.zhuangtai=3;}}}
 else
 {xiaobai.speed=0.5;
 xiaobai.turn=0;
 if(xiaobai.zhuangtai!=1)
-{std::cout<<"前方畅通，雷达距离="<<qian<<" 米，继续前进"<<std::endl;
+{std::cout<<"前方畅通，继续前进"<<std::endl;
 xiaobai.zhuangtai=1;}}
 
 geometry_msgs::msg::Twist huifu;

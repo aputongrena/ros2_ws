@@ -59,9 +59,6 @@ def generate_launch_description():
     )
 
     return LaunchDescription([
-        # WSL2 上 CycloneDDS 强制绑定无组播能力的 lo，会导致 BEST_EFFORT 雷达流不收包；
-        # 本包仿真与 Nav2 子进程统一使用 Fast DDS 本机发现。
-        SetEnvironmentVariable('RMW_IMPLEMENTATION', 'rmw_fastrtps_cpp'),
     SetEnvironmentVariable('GZ_SIM_RESOURCE_PATH', gz_resource_path),
         gazebo, rsp, spawn, bridge,
     ])
