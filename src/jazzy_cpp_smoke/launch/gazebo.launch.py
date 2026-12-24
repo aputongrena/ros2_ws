@@ -5,6 +5,34 @@ from launch.actions import IncludeLaunchDescription, SetEnvironmentVariable
 from launch.launch_description_sources import PythonLaunchDescriptionSource
 from launch_ros.actions import Node
 
+def _ensure_cyclonedds_udp_cap():
+    """保留 ~/.bashrc 里已有的 CycloneDDS 单播配置，仅补充消息分片上限。
+
+    WSL2 mirrored 模式下 127.0.0.1 会静默丢弃超过 1472B 的单包 UDP，
+    CycloneDDS 默认 MaxMessageSize=14720B 会导致 /scan（约 1512B）在
+    BEST_EFFORT 订阅端（AMCL、代价地图、RViz2、topic hz）完全丢包。
+    """
+    uri = os.environ.get('CYCLONEDDS_URI', '')
+    if os.environ.get('RMW_IMPLEMENTATION') != 'rmw_cyclonedds_cpp':
+        return None
+    if '</General>' in uri:
+        tags = ''
+        if '<MaxMessageSize>' not in uri:
+            tags += '<MaxMessageSize>1400B</MaxMessageSize>'
+        if '<FragmentSize>' not in uri:
+            tags += '<FragmentSize>1344B</FragmentSize>'
+        if not tags:
+            return None
+        return uri.replace('</General>', tags + '</General>', 1)
+    if not uri:
+        return (
+            '<CycloneDDS><Domain><General>'
+            '<MaxMessageSize>1400B</MaxMessageSize>'
+            '<FragmentSize>1344B</FragmentSize>'
+            '</General></Domain></CycloneDDS>'
+        )
+    return None
+
 def generate_launch_description():
     pkg_dir = get_package_share_directory('jazzy_cpp_smoke')
     urdf_file = os.path.join(pkg_dir, 'urdf', 'xiaobai.urdf')
@@ -58,7 +86,11 @@ def generate_launch_description():
          '/tf@tf2_msgs/msg/TFMessage[gz.msgs.Pose_V']
     )
 
-    return LaunchDescription([
-    SetEnvironmentVariable('GZ_SIM_RESOURCE_PATH', gz_resource_path),
-        gazebo, rsp, spawn, bridge,
-    ])
+    actions = [
+        SetEnvironmentVariable('GZ_SIM_RESOURCE_PATH', gz_resource_path),
+    ]
+    patched_cd_uri = _ensure_cyclonedds_udp_cap()
+    if patched_cd_uri is not None:
+        actions.append(SetEnvironmentVariable('CYCLONEDDS_URI', patched_cd_uri))
+    actions.extend([gazebo, rsp, spawn, bridge])
+    return LaunchDescription(actions)

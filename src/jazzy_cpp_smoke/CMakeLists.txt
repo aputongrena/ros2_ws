@@ -12,11 +12,14 @@ find_package(std_msgs REQUIRED)
 find_package(geometry_msgs REQUIRED) 
 find_package(turtlesim REQUIRED) 
 find_package(nav_msgs REQUIRED)
+find_package(rclcpp_action REQUIRED)
+find_package(nav2_msgs REQUIRED)
 find_package(sensor_msgs REQUIRED) 
 
 add_executable(hello_node src/hello_node.cpp)
 add_executable(robot_publisher src/robot_publisher.cpp)
 add_executable(robot_node src/robot_node.cpp)
+add_executable(patrol_node src/patrol_node.cpp)
 
 target_include_directories(hello_node PUBLIC
   $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
@@ -48,10 +51,18 @@ ament_target_dependencies(
 
 )
 
+ament_target_dependencies(
+  patrol_node
+  "rclcpp"
+  "rclcpp_action"
+  "nav2_msgs"
+)
+
 install(TARGETS
   hello_node
   robot_publisher
   robot_node
+  patrol_node
   DESTINATION lib/${PROJECT_NAME}
 )
 install(DIRECTORY
