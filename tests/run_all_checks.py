@@ -478,7 +478,15 @@ def run_docs_and_html_checks():
                 in_fence = False
         if in_fence:
             raise RuntimeError(f"Markdown 代码围栏未闭合: {md.relative_to(ROOT)}")
-        print(f"  OK (fence): {md.relative_to(ROOT)}")
+        if md.name.startswith(("day23", "day24", "day25")):
+            raw = md.read_text(encoding="utf-8")
+            for link in re.findall(r"\]\(([^)#]+)\)", raw):
+                if link.startswith(("http://", "https://", "file://", "mailto:")):
+                    continue
+                target = (md.parent / link).resolve()
+                if not target.exists():
+                    raise RuntimeError(f"发现失效相对链接: {md.relative_to(ROOT)} -> {link}")
+        print(f"  OK (fence/links): {md.relative_to(ROOT)}")
 
     hub = ROOT / "docs/day23_25_study_hub.html"
     if hub.exists():
