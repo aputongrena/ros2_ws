@@ -116,7 +116,7 @@
 
 | 报错 / 现象 | 常见原因（大白话） | 解决动作 |
 | :--- | :--- | :--- |
-| `'SendGoalOptions' is not a member of 'Nav'` | 误把 `SendGoalOptions` 写在了消息类型 `Nav` 下面（原骨架注释里有此笔误） | 改成 `rclcpp_action::Client<Nav>::SendGoalOptions xuanxiang;`。 |
+| `'SendGoalOptions' is not a member of 'Nav'` | 误把 `SendGoalOptions` 写在了消息类型 `Nav` 下面 | 改成 `rclcpp_action::Client<Nav>::SendGoalOptions xuanxiang;`（已同步修正骨架与指南）。 |
 | `unused parameter 'mubiao_jubing' [-Werror=unused-parameter]` | 回调里没用到回执参数，`-Wextra` 嫌你留着没管 | 保留 `(void)mubiao_jubing;` 这行，告诉编译器“我知道没用，故意的”。 |
 | `no match for 'operator='`（`feedback_callback` 报错） | 函数签名写错了（比如漏了 `const`） | 严格对照：`void jindu_huidiao(GoalHandle::SharedPtr, const std::shared_ptr<const Nav::Feedback>)`。 |
 | `'setprecision' is not a member of 'std'` | 忘了带控制小数位数的工具包 | 检查顶部是否包含 `#include <iomanip>`。 |
@@ -147,6 +147,8 @@
 // 这行预处理器命令引入时间库，让程序能使用跑表 steady_clock 和秒数时长 seconds。
 #include <memory>
 // 这行预处理器命令引入智能指针库，让程序能使用 std::shared_ptr 接收回调数据。
+#include <cmath>
+// 这行预处理器命令引入数学库，让程序能用 std::isfinite 拦截 NaN/Inf 距离异常。
 #include <rclcpp/rclcpp.hpp>
 // 这行预处理器命令引入 ROS 2 C++ 核心库，让程序能创建节点与驱动事件循环。
 #include <rclcpp_action/rclcpp_action.hpp>
@@ -196,12 +198,21 @@ return;
 auto xianzai=std::chrono::steady_clock::now();
 // 这行代码让回调读取当前单调跑表时刻，不受系统联网校时倒跳影响。
 
+double dangqian_jiange=dayin_jiange;
+// 这行代码先拷一份节流间隔，方便后面做异常兜底。
+if(!std::isfinite(dangqian_jiange)||dangqian_jiange<=0.0) {
+// 这行防御节流间隔被误改为 NaN、Inf 或负数。
+dangqian_jiange=1.0;
+// 这行代码把异常节流间隔钳制回安全的 1.0 秒。
+}
+// 这个右大括号结束节流间隔异常兜底分支。
+
 if(shangci_dayin!=std::chrono::steady_clock::time_point::min()) {
 // 这行先确认之前已经打印过一次，避免对时间最小值做减法引发溢出。
 double jingguo_miao=std::chrono::duration<double>(xianzai-shangci_dayin).count();
 // 这行代码算出当前时刻距离上次打印已经过了多少秒。
-if(jingguo_miao<dayin_jiange) {
-// 这行判断间隔时间是否还不到 1.0 秒。
+if(jingguo_miao<dangqian_jiange) {
+// 这行判断间隔时间是否还不到节流阈值。
 return;
 // 这条语句在间隔未到时让函数直接跳过本次打印，达到节流效果。
 }
@@ -209,7 +220,21 @@ return;
 }
 // 这个右大括号结束首次打印判断分支。
 
-std::cout<<"[进度反馈] 距离目标点剩余 "<<std::fixed<<std::setprecision(2)<<fankui->distance_remaining<<" 米"<<std::endl;
+if(!std::isfinite(fankui->distance_remaining)) {
+// 这行拦截 NaN 或 Inf 等异常剩余距离，避免日志误导排障。
+std::cout<<"[进度异常] 收到非有限剩余距离，已跳过显示。"<<std::endl;
+// 这行代码提醒用户关注 Nav2 定位或规划器状态。
+shangci_dayin=xianzai;
+// 这行代码仍然更新上次打印时刻，防止异常值高频刷屏。
+return;
+// 这条语句安全结束本次回调。
+}
+// 这个右大括号结束剩余距离异常拦截分支。
+
+double xianshi_juli=fankui->distance_remaining<0.0f?0.0:(double)fankui->distance_remaining;
+// 这行代码把偶发的微弱负数抖动钳制为 0.00 米。
+
+std::cout<<"[进度反馈] 距离目标点剩余 "<<std::fixed<<std::setprecision(2)<<xianshi_juli<<" 米"<<std::endl;
 // 这行代码把剩余距离按两位小数格式打印到终端，方便观察小车是否持续靠近目标。
 
 shangci_dayin=xianzai;
@@ -268,6 +293,17 @@ int zonglunshu=2;
 
 int chaoshi_miao=45;
 // 这个变量规定单个巡逻点最长允许跑 45 秒，超时就主动退单。
+
+if(luxian.empty()||zonglunshu<=0||chaoshi_miao<=0) {
+// 这行在启动导航前防御空路线、非正轮数或非正超时参数。
+std::cout<<"[错误] 路线为空或轮数/超时时间必须大于 0，安全退出。"<<std::endl;
+// 这行代码打印清晰的中文配置错误原因。
+rclcpp::shutdown();
+// 这行代码释放 ROS 2 上下文资源。
+return 1;
+// 这条语句以错误状态码 1 结束主函数。
+}
+// 这个右大括号结束启动边界检查分支。
 
 int chenggong_shu=0;
 // 这个计数器记录小车真正到达目标点（SUCCEEDED）的次数。
@@ -396,8 +432,16 @@ if(quxiao_zhuangtai==rclcpp::FutureReturnCode::SUCCESS) {
 // 这行检查退单请求是否顺利收到 Nav2 的回复。
 std::cout<<"[已取消] Nav2 已确认收到取消请求。"<<std::endl;
 // 这行代码告知用户旧任务已经安全作废，可以放心发下一个点。
+} else if(quxiao_zhuangtai==rclcpp::FutureReturnCode::INTERRUPTED) {
+// 这个分支处理等待退单确认期间恰好按下 Ctrl+C 的情况。
+std::cout<<"[中断] 等待取消确认期间收到中断信号，准备结束巡逻。"<<std::endl;
+// 这行代码向用户区分中断与超时两种退单异常。
+chaoshi_shu++;
+// 这行代码依然记录刚才触发了超时取消保护。
+break;
+// 这条语句跳出本轮点位循环准备收尾。
 } else {
-// 这个分支处理退单回复自身超时或被中断的情况。
+// 这个分支处理退单回复自身超时的情况。
 std::cout<<"[警告] 等待取消确认未在 5 秒内完成。"<<std::endl;
 // 这行代码提醒用户检查 Nav2 是否卡死或通信中断。
 }

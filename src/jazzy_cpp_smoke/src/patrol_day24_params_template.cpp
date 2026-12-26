@@ -5,6 +5,7 @@
 #include <memory>
 #include <atomic>
 #include <string>
+#include <cmath>
 #include <rclcpp/rclcpp.hpp>
 #include <rclcpp_action/rclcpp_action.hpp>
 #include <rcl_interfaces/msg/set_parameters_result.hpp>
@@ -64,6 +65,13 @@ auto xianzai=std::chrono::steady_clock::now();
 double dangqian_jiange=dongtai_jiange.load();
 // 这行代码从原子变量里取出最新的动态打印间隔（秒）。
 
+if(!std::isfinite(dangqian_jiange)||dangqian_jiange<=0.0) {
+// 这行防御异常或非正的打印间隔，避免节流失效或产生怪异行为。
+dangqian_jiange=1.0;
+// 这行代码把异常节流间隔兜底回安全的 1.0 秒。
+}
+// 这个右大括号结束打印间隔异常兜底分支。
+
 if(shangci_dayin!=std::chrono::steady_clock::time_point::min()) {
 // 这行避免对时间最小值做减法引起溢出，同时让新点位第一帧立刻打印。
 double jingguo_miao=std::chrono::duration<double>(xianzai-shangci_dayin).count();
@@ -77,7 +85,21 @@ return;
 }
 // 这个右大括号结束首次打印判断分支。
 
-std::cout<<"[进度反馈] 剩余距离 "<<std::fixed<<std::setprecision(2)<<fankui->distance_remaining<<" 米（当前节流="<<dangqian_jiange<<" 秒）"<<std::endl;
+if(!std::isfinite(fankui->distance_remaining)) {
+// 这行拦截 NaN 或 Inf 等异常剩余距离，避免日志误导排障。
+std::cout<<"[进度异常] 收到非有限剩余距离，已跳过显示。"<<std::endl;
+// 这行代码提醒用户关注 Nav2 定位或规划器状态。
+shangci_dayin=xianzai;
+// 这行代码依然刷新节流时刻，防止异常值疯狂刷屏。
+return;
+// 这条语句结束本次异常反馈处理。
+}
+// 这个右大括号结束剩余距离合法性检查分支。
+
+double xianshi_juli=fankui->distance_remaining<0.0f?0.0:(double)fankui->distance_remaining;
+// 这行代码把偶发的微弱负数距离钳制为 0.0，避免终端出现 -0.01 米。
+
+std::cout<<"[进度反馈] 剩余距离 "<<std::fixed<<std::setprecision(2)<<xianshi_juli<<" 米（当前节流="<<dangqian_jiange<<" 秒）"<<std::endl;
 // 这行代码打印实时剩余距离和当前生效的节流间隔，方便验证动态参数已生效。
 
 shangci_dayin=xianzai;
@@ -102,7 +124,7 @@ jieguo.successful=true;
 //      2. 遍历 canshu_liebiao，先检查 get_type() 再取值，防止类型不对直接抛异常：
 //         - zonglunshu: 必须是 INTEGER 且范围在 [1, 100]
 //         - chaoshi_miao: 必须是 INTEGER 且范围在 [5, 300]
-//         - dayin_jiange: 必须是 DOUBLE 且范围在 [0.2, 10.0]
+//         - dayin_jiange: 必须是 DOUBLE，先用 std::isfinite() 拦截 NaN/Inf，再检查范围在 [0.2, 10.0]
 //         - luxian_x / luxian_y: 运行期锁定，直接拒绝（successful=false + reason）
 //      3. 所有参数都合法后，再统一写入 dongtai_zonglunshu / dongtai_chaoshi / dongtai_jiange。
 //      注意：绝对不要在回调函数里调用 jiedian->set_parameter()，否则会抛异常！
@@ -135,7 +157,7 @@ auto jiedian=rclcpp::Node::make_shared("patrol_day24_node");
 
 // TODO(Day24) #2: 读取参数并同步到动态变量与 luxian 列表（校验 x/y 长度相等且非空）
 // 提示：使用 jiedian->get_parameter("参数名").as_xxx() 取值；
-//      如果 luxian_x.size()!=luxian_y.size() 或为空，打印错误告警并安全退出。
+//      如果 luxian_x.size()!=luxian_y.size()、为空或含 NaN/Inf 坐标，打印错误告警并安全退出。
 std::vector<Point> luxian={
 // 这个容器暂存默认安全路线，完成 TODO(Day24) #2 后请改为从 YAML 参数填充。
 {2.0,2.5},

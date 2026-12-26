@@ -196,6 +196,23 @@ std::chrono::steady_clock::time_point shangci_dayin=std::chrono::steady_clock::t
 double dayin_jiange=1.0;
 // 这个全局变量规定进度打印最短间隔为 1.0 秒。
 
+void kexing_dengdai_haomiao(int zong_haomiao) {
+// 这个辅助函数按 100 毫秒切片睡眠，让用户在等待或冷静期按 Ctrl+C 能立刻退出。
+int shengyu=zong_haomiao;
+// 这个变量记录还没等待完的剩余毫秒数。
+while(shengyu>0&&rclcpp::ok()) {
+// 这个循环只要还有剩余时间且未收到 Ctrl+C 就继续切片睡眠。
+int bencishui=shengyu>100?100:shengyu;
+// 这行代码把单次睡眠限制在 100 毫秒以内。
+std::this_thread::sleep_for(std::chrono::milliseconds(bencishui));
+// 这行代码执行短睡眠以保持低 CPU 占用。
+shengyu-=bencishui;
+// 这行代码扣除刚才睡过的毫秒数。
+}
+// 这个右大括号结束可中断等待循环。
+}
+// 这个右大括号结束 kexing_dengdai_haomiao 函数定义。
+
 void jindu_huidiao(
 // 这个普通回调函数负责接听代驾总管的实时距离与内部自愈次数反馈。
 GoalHandle::SharedPtr mubiao_jubing,
@@ -230,7 +247,21 @@ return;
 }
 // 这个右大括号结束首次打印判断分支。
 
-std::cout<<"[进度反馈] 剩余距离 "<<std::fixed<<std::setprecision(2)<<fankui->distance_remaining<<" 米，Nav2自愈次数="<<fankui->number_of_recoveries<<std::endl;
+if(!std::isfinite(fankui->distance_remaining)) {
+// 这行拦截 NaN 或 Inf 剩余距离，防止终端显示误导数据。
+std::cout<<"[进度异常] 收到非有限剩余距离，Nav2自愈次数="<<fankui->number_of_recoveries<<std::endl;
+// 这行代码保留自愈次数并标明距离异常。
+shangci_dayin=xianzai;
+// 这行代码更新节流时刻，防止异常反馈疯狂刷屏。
+return;
+// 这条语句结束本次异常反馈处理。
+}
+// 这个右大括号结束剩余距离异常检查分支。
+
+double xianshi_juli=fankui->distance_remaining<0.0f?0.0:(double)fankui->distance_remaining;
+// 这行代码把偶发微弱负数距离钳制为 0.00 米。
+
+std::cout<<"[进度反馈] 剩余距离 "<<std::fixed<<std::setprecision(2)<<xianshi_juli<<" 米，Nav2自愈次数="<<fankui->number_of_recoveries<<std::endl;
 // 这行代码同时打印剩余距离和 Nav2 行为树已经执行过的恢复动作次数。
 
 shangci_dayin=xianzai;
@@ -252,6 +283,24 @@ Weizi& shuchu_weizi
 // 这个输出引用参数带回查询成功后的 (x, y, yaw_du)。
 ) {
 // 这行结束参数列表并开启函数体。
+if(mubiao_zhen.empty()||cheti_zhen.empty()) {
+// 这行在查 TF 前先拦截空坐标系名，给出更清晰的中文报错。
+std::cout<<"[TF 参数错误] 目标帧或车体帧不能为空！"<<std::endl;
+// 这行代码提醒用户检查 tf_mubiao_zhen 和 tf_cheti_zhen 参数。
+return false;
+// 这条语句直接返回 false 避免无意义等待。
+}
+// 这个右大括号结束空帧名检查分支。
+
+double anquan_chaoshi=chaoshi_miao;
+// 这行代码拷贝超时秒数以便做负值与非有限数值保护。
+if(!std::isfinite(anquan_chaoshi)||anquan_chaoshi<0.0) {
+// 这行防止向 tf2::durationFromSec 传入负数、NaN 或 Inf。
+anquan_chaoshi=0.0;
+// 这行代码把异常超时钳制为 0.0 秒（非阻塞查最新帧）。
+}
+// 这个右大括号结束 TF 超时参数保护分支。
+
 try {
 // 这个 try 块包裹可能抛出断树或超时异常的 TF2 查询操作。
 geometry_msgs::msg::TransformStamped bianhuan=tf_huancun.lookupTransform(
@@ -262,15 +311,15 @@ cheti_zhen,
 // 这个参数指定被查询的小车车体坐标系。
 tf2::TimePointZero,
 // 这个参数请求“最新一帧”，避免微小延迟引发外推异常。
-tf2::durationFromSec(chaoshi_miao)
-// 这个参数把最长阻塞等待时间设成 chaoshi_miao 秒。
+tf2::durationFromSec(anquan_chaoshi)
+// 这个参数把最长阻塞等待时间设成已做边界保护的 anquan_chaoshi 秒。
 );
 // 这行结束 lookupTransform 函数调用。
 
-shuchu_weizi.x=bianhuan.transform.translation.x;
-// 这行代码把平移向量里的横坐标写入输出位姿。
-shuchu_weizi.y=bianhuan.transform.translation.y;
-// 这行代码把平移向量里的纵坐标写入输出位姿。
+double tx=bianhuan.transform.translation.x;
+// 这行代码取出平移向量横坐标，先校验合法性再写回输出。
+double ty=bianhuan.transform.translation.y;
+// 这行代码取出平移向量纵坐标。
 
 double qx=bianhuan.transform.rotation.x;
 // 这行代码取出四元数的 x 分量。
@@ -280,6 +329,31 @@ double qz=bianhuan.transform.rotation.z;
 // 这行代码取出四元数的 z 分量。
 double qw=bianhuan.transform.rotation.w;
 // 这行代码取出四元数的 w 分量。
+
+if(!std::isfinite(tx)||!std::isfinite(ty)||!std::isfinite(qx)||!std::isfinite(qy)||!std::isfinite(qz)||!std::isfinite(qw)) {
+// 这行拦截平移或旋转里混入 NaN/Inf 的脏 TF 数据。
+std::cout<<"[TF 脏数据] 坐标变换包含 NaN 或 Inf，已丢弃！"<<std::endl;
+// 这行代码提示上游定位或仿真插件输出了异常值。
+return false;
+// 这条语句拒绝脏位姿并返回 false。
+}
+// 这个右大括号结束有限数值检查分支。
+
+double mo_pingfang=qx*qx+qy*qy+qz*qz+qw*qw;
+// 这行代码计算四元数模长平方，用来识别零四元数或退化旋转。
+if(mo_pingfang<1e-12) {
+// 这行拦截零四元数 (0,0,0,0)，防止误算出假 0 度朝向。
+std::cout<<"[TF 脏数据] 四元数模长接近 0（非法旋转），已丢弃！"<<std::endl;
+// 这行代码提醒用户排查未初始化的 Transform 消息。
+return false;
+// 这条语句返回 false 表示本次位姿不可信。
+}
+// 这个右大括号结束四元数退化检查分支。
+
+shuchu_weizi.x=tx;
+// 这行代码把校验通过的横坐标写入输出位姿。
+shuchu_weizi.y=ty;
+// 这行代码把校验通过的纵坐标写入输出位姿。
 
 double siny=2.0*(qw*qz+qx*qy);
 // 这行代码计算四元数转偏航角公式的分子部分。
@@ -339,6 +413,13 @@ Weizi& shuchu_weizi
 // 这个输出引用参数带回体检通过时小车的当前位姿。
 ) {
 // 这行结束参数列表并开启函数体。
+if(zuida_cishu<=0) {
+// 这行防御门禁重试次数被误设为 0 或负数。
+return false;
+// 这条语句直接返回 false，避免误判就绪或无意义睡眠。
+}
+// 这个右大括号结束门禁次数边界检查。
+
 for(int ci=1;ci<=zuida_cishu&&rclcpp::ok();ci++) {
 // 这个循环按上限反复尝试查询 TF，遇到 Ctrl+C 立刻停手。
 if(duqu_xiaoche_weizi(
@@ -364,8 +445,12 @@ return true;
 
 std::cout<<"[TF 等待] 第 "<<ci<<" / "<<zuida_cishu<<" 次体检未通过，0.5 秒后重试..."<<std::endl;
 // 这行代码打印当前门禁重试进度。
-std::this_thread::sleep_for(std::chrono::milliseconds(500));
-// 这行代码让程序暂停 0.5 秒等待 TF 广播跟上。
+if(ci<zuida_cishu) {
+// 这行避免最后一次失败后还白睡半秒钟。
+kexing_dengdai_haomiao(500);
+// 这行代码可中断地等待 0.5 秒，按 Ctrl+C 可迅速退出。
+}
+// 这个右大括号结束非末次等待分支。
 }
 // 这个右大括号结束门禁体检循环。
 
@@ -435,6 +520,39 @@ int chaoshi_miao=jiedian->declare_parameter<int>(
 // 这个默认值留足 Nav2 行为树内部恢复窗口。
 );
 // 这行结束导航超时参数声明。
+
+if(!std::isfinite(tf_chaoshi_miao)||tf_chaoshi_miao<0.0) {
+// 这行保护单次 TF 超时参数不被负值或 NaN 破坏。
+std::cout<<"[警告] tf_chaoshi_miao 非法，已钳制为 0.5 秒。"<<std::endl;
+// 这行代码提示用户参数被自动修正。
+tf_chaoshi_miao=0.5;
+// 这行代码把非法超时重置回 0.5 秒。
+}
+// 这个右大括号结束 TF 超时参数保护分支。
+if(zuida_chongshi<0) {
+// 这行保护重试上限不能为负数。
+std::cout<<"[警告] zuida_chongshi 小于 0，已钳制为 0。"<<std::endl;
+// 这行代码提醒参数被修正。
+zuida_chongshi=0;
+// 这行代码把负数重试次数改为 0（仅跑初次尝试）。
+}
+// 这个右大括号结束重试次数保护分支。
+if(lengque_miao<0||lengque_miao>300) {
+// 这行保护冷静等待秒数不能为负数也不能过大（防乘以 1000 整数溢出或久等）。
+std::cout<<"[警告] lengque_miao 超出 0~300 秒，已钳制为 2 秒。"<<std::endl;
+// 这行代码提醒参数被修正。
+lengque_miao=2;
+// 这行代码把非法冷静期改为安全的 2 秒。
+}
+// 这个右大括号结束冷静期保护分支。
+if(chaoshi_miao<=0) {
+// 这行保护单次导航超时必须大于 0 秒。
+std::cout<<"[警告] chaoshi_miao 必须大于 0，已钳制为 45 秒。"<<std::endl;
+// 这行代码提醒参数被修正。
+chaoshi_miao=45;
+// 这行代码把非法导航超时重置为 45 秒。
+}
+// 这个右大括号结束导航超时保护分支。
 
 tf2_ros::Buffer tf_huancun(jiedian->get_clock());
 // 这行代码创建绑定本节点时钟的 TF2 记事本缓存（仿真时钟自动同步）。
@@ -716,8 +834,8 @@ if(changshi<zuida_chongshi&&rclcpp::ok()) {
 // 这行判断是否还剩下重试机会且没按 Ctrl+C。
 std::cout<<"[冷静] 等待 "<<lengque_miao<<" 秒后再重新规划..."<<std::endl;
 // 这行代码提示进入冷静等待窗口。
-std::this_thread::sleep_for(std::chrono::seconds(lengque_miao));
-// 这行代码让节点暂停 lengque_miao 秒等待环境或代价地图恢复。
+kexing_dengdai_haomiao(lengque_miao*1000);
+// 这行代码按 100 毫秒切片可中断等待，避免 Ctrl+C 卡住。
 }
 // 这个右大括号结束冷静等待分支。
 }

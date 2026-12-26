@@ -116,6 +116,8 @@ ros2 run jazzy_cpp_smoke patrol_day24 --ros-args --params-file src/jazzy_cpp_smo
 // 这行预处理器命令引入原子类型库，让回调和主循环安全共享动态参数。
 #include <string>
 // 这行预处理器命令引入字符串库，用来拼接拒绝参数时的原因文字。
+#include <cmath>
+// 这行预处理器命令引入数学库，用来调用 std::isfinite 拦截 NaN 和 Inf。
 #include <rclcpp/rclcpp.hpp>
 // 这行预处理器命令引入 ROS 2 C++ 核心库，提供节点与参数管理接口。
 #include <rclcpp_action/rclcpp_action.hpp>
@@ -182,6 +184,13 @@ auto xianzai=std::chrono::steady_clock::now();
 double dangqian_jiange=dongtai_jiange.load();
 // 这行代码从原子变量里取出当前生效的打印节流秒数。
 
+if(!std::isfinite(dangqian_jiange)||dangqian_jiange<=0.0) {
+// 这行防御非有限或非正节流间隔，确保不会破坏节流逻辑。
+dangqian_jiange=1.0;
+// 这行代码把异常节流间隔兜底回安全的 1.0 秒。
+}
+// 这个右大括号结束节流间隔异常兜底分支。
+
 if(shangci_dayin!=std::chrono::steady_clock::time_point::min()) {
 // 这行避免对时间最小值做减法溢出，保证新目标第一帧立刻打印。
 double jingguo_miao=std::chrono::duration<double>(xianzai-shangci_dayin).count();
@@ -195,7 +204,21 @@ return;
 }
 // 这个右大括号结束首次打印判断分支。
 
-std::cout<<"[进度反馈] 剩余距离 "<<std::fixed<<std::setprecision(2)<<fankui->distance_remaining<<" 米（当前节流="<<dangqian_jiange<<" 秒）"<<std::endl;
+if(!std::isfinite(fankui->distance_remaining)) {
+// 这行拦截 NaN 或 Inf 剩余距离，防止终端显示异常值。
+std::cout<<"[进度异常] 收到非有限剩余距离，已跳过显示。"<<std::endl;
+// 这行代码提示检查 Nav2 状态。
+shangci_dayin=xianzai;
+// 这行代码刷新节流时刻，防止异常反馈刷屏。
+return;
+// 这条语句安全结束本次回调。
+}
+// 这个右大括号结束剩余距离检查分支。
+
+double xianshi_juli=fankui->distance_remaining<0.0f?0.0:(double)fankui->distance_remaining;
+// 这行代码把偶发微弱负数距离钳制为 0.00 米。
+
+std::cout<<"[进度反馈] 剩余距离 "<<std::fixed<<std::setprecision(2)<<xianshi_juli<<" 米（当前节流="<<dangqian_jiange<<" 秒）"<<std::endl;
 // 这行代码向终端输出剩余距离以及当前动态生效的节流间隔。
 
 shangci_dayin=xianzai;
@@ -305,12 +328,12 @@ return jieguo;
 // 这个右大括号结束类型检查分支。
 double zhi=yige.as_double();
 // 这行代码安全取出待设定的节流秒数。
-if(zhi<0.2||zhi>10.0) {
-// 这行检查节流间隔是否在 0.2 到 10.0 秒区间内。
+if(!std::isfinite(zhi)||zhi<0.2||zhi>10.0) {
+// 这行先拦截 NaN 和 Inf（因为 NaN<0.2 和 NaN>10.0 都是 false），再查范围。
 jieguo.successful=false;
-// 这行代码拒绝过快刷屏或过慢失联的间隔。
-jieguo.reason="dayin_jiange 必须在 0.2 到 10.0 秒之间";
-// 这行代码说明允许范围。
+// 这行代码拒绝非法浮点数、过快刷屏或过慢失联的间隔。
+jieguo.reason="dayin_jiange 必须是有限数值且在 0.2 到 10.0 秒之间";
+// 这行代码说明允许范围并提醒排除 NaN/Inf。
 return jieguo;
 // 这条语句立刻返回拒绝结论。
 }
@@ -504,8 +527,18 @@ std::vector<Point> luxian;
 
 for(int i=0;i<(int)luxian_x.size();i++) {
 // 这个循环把成对的 x、y 数组拼成 Point 对象。
+if(!std::isfinite(luxian_x[i])||!std::isfinite(luxian_y[i])) {
+// 这行拦截 YAML 中误填的 NaN 或 Inf 坐标，防止发给 Nav2 异常目标。
+std::cout<<"[错误] 第 "<<i+1<<" 个巡逻点包含 NaN/Inf 非法坐标！"<<std::endl;
+// 这行代码指出具体哪一个巡逻点坐标异常。
+rclcpp::shutdown();
+// 这行代码释放 ROS 2 资源。
+return 1;
+// 这条语句以错误状态码 1 安全退出。
+}
+// 这个右大括号结束坐标有限性检查分支。
 luxian.push_back({luxian_x[i],luxian_y[i]});
-// 这行代码把第 i 个巡逻点塞进路线容器。
+// 这行代码把第 i 个合法巡逻点塞进路线容器。
 }
 // 这个右大括号结束路线组装循环。
 

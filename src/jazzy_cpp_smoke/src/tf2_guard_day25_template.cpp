@@ -47,6 +47,23 @@ std::chrono::steady_clock::time_point shangci_dayin=std::chrono::steady_clock::t
 double dayin_jiange=1.0;
 // 这个全局变量规定进度打印的最短间隔为 1.0 秒。
 
+void kexing_dengdai_haomiao(int zong_haomiao) {
+// 这个辅助函数按 100 毫秒切片睡眠，确保等待期间按下 Ctrl+C 能立刻收工。
+int shengyu=zong_haomiao;
+// 这个变量记录还没睡完的剩余毫秒数。
+while(shengyu>0&&rclcpp::ok()) {
+// 这个循环在仍有剩余等待时间且节点未被中断时继续切片等待。
+int bencishui=shengyu>100?100:shengyu;
+// 这行代码把单次睡眠时长限制在不超过 100 毫秒。
+std::this_thread::sleep_for(std::chrono::milliseconds(bencishui));
+// 这行代码执行一小段睡眠，避免空转占满 CPU。
+shengyu-=bencishui;
+// 这行代码把刚才睡掉的毫秒数从剩余量里扣掉。
+}
+// 这个右大括号结束可中断切片等待循环。
+}
+// 这个右大括号结束 kexing_dengdai_haomiao 函数定义。
+
 void jindu_huidiao(
 // 这个普通回调函数负责接听代驾总管的实时进度与自愈次数反馈。
 GoalHandle::SharedPtr mubiao_jubing,
@@ -81,10 +98,24 @@ return;
 }
 // 这个右大括号结束首次打印判断分支。
 
+if(!std::isfinite(fankui->distance_remaining)) {
+// 这行拦截 NaN 或 Inf 等异常剩余距离，避免日志出现误导数值。
+std::cout<<"[进度异常] 收到非有限剩余距离，Nav2自愈次数="<<fankui->number_of_recoveries<<std::endl;
+// 这行代码打印异常提示并顺带保留自愈次数供排障。
+shangci_dayin=xianzai;
+// 这行代码更新节流时间戳，防止异常值刷屏。
+return;
+// 这条语句结束本次异常反馈处理。
+}
+// 这个右大括号结束剩余距离合法性检查分支。
+
+double xianshi_juli=fankui->distance_remaining<0.0f?0.0:(double)fankui->distance_remaining;
+// 这行代码把偶发的负数抖动钳制为 0.00 米。
+
 // TODO(Day25) #5: 在进度打印中加入 fankui->number_of_recoveries（Nav2 内部自愈次数）
-// 提示：一起输出剩余距离 fankui->distance_remaining（米）和 Nav2 自愈次数，
+// 提示：一起输出剩余距离 xianshi_juli（米）和 Nav2 自愈次数，
 //      这样小车原地倒车/转圈脱困时你一眼就能看出来！
-std::cout<<"[进度反馈] 剩余距离 "<<std::fixed<<std::setprecision(2)<<fankui->distance_remaining<<" 米"<<std::endl;
+std::cout<<"[进度反馈] 剩余距离 "<<std::fixed<<std::setprecision(2)<<xianshi_juli<<" 米"<<std::endl;
 // 占位：完成 TODO(Day25) #5 后补充打印 fankui->number_of_recoveries。
 
 shangci_dayin=xianzai;
@@ -107,14 +138,16 @@ Weizi& shuchu_weizi
 ) {
 // 这行结束参数列表并开启函数体。
 // TODO(Day25) #2: 使用 lookupTransform 查询 mubiao_zhen -> cheti_zhen，并分类捕获 TF2 异常
-// 提示：1. 在 try 块里调用 tf_huancun.lookupTransform(mubiao_zhen, cheti_zhen, tf2::TimePointZero, tf2::durationFromSec(chaoshi_miao))
-//      2. 依次 catch：
+// 提示：1. 先检查 mubiao_zhen/cheti_zhen 非空，非有限或负 chaoshi_miao 钳制为 0.0；
+//      2. 在 try 块里调用 tf_huancun.lookupTransform(mubiao_zhen, cheti_zhen, tf2::TimePointZero, tf2::durationFromSec(chaoshi_miao))
+//      3. 依次 catch：
 //         - const tf2::LookupException&        -> 断树或帧名拼写错误
 //         - const tf2::ConnectivityException&  -> 两棵孤立坐标树没有连通
 //         - const tf2::ExtrapolationException& -> 时间戳超前/滞后/仿真时钟未对齐
 //         - const tf2::TransformException&     -> 其它 TF2 异常兜底
 // TODO(Day25) #3: 把变换结果里的平移 (x, y) 和四元数 (x, y, z, w) 换算为偏航角 yaw_du（度）
-// 提示：double siny=2.0*(qw*qz+qx*qy); double cosy=1.0-2.0*(qy*qy+qz*qz);
+// 提示：先用 std::isfinite() 校验平移和四元数，并拒绝模长平方 <1e-12 的零/退化四元数；
+//      再用 double siny=2.0*(qw*qz+qx*qy); double cosy=1.0-2.0*(qy*qy+qz*qz);
 //      double yaw_hu=std::atan2(siny,cosy); 角度=弧度*180.0/3.14159265358979323846
 (void)tf_huancun;
 // 占位：完成 TODO(Day25) #2 后删除此行。
@@ -150,7 +183,8 @@ Weizi& shuchu_weizi
 ) {
 // 这行结束参数列表并开启函数体。
 // TODO(Day25) #4: 循环调用 duqu_xiaoche_weizi，最多重试 zuida_cishu 次，关注 rclcpp::ok()
-// 提示：成功后打印当前 (x, y, yaw_du) 并返回 true；失败就睡眠 0.5 秒后再试，
+// 提示：若 zuida_cishu<=0 直接返回 false；成功后打印当前 (x, y, yaw_du) 并返回 true；
+//      失败就调用 kexing_dengdai_haomiao(500) 可中断睡眠 0.5 秒后再试，
 //      全部失败则返回 false（让主流程跳过或退出，不要盲目发单）。
 (void)tf_huancun;
 // 占位：完成 TODO(Day25) #4 后删除此行。

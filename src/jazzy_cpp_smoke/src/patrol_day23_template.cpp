@@ -131,7 +131,7 @@ GoalHandle::SharedPtr jieshou_qi;
 // 这个句柄用来接收 Nav2 受理目标后返回的“任务回执”，后面查结果和取消都靠它。
 
 // TODO(Day23) #2: 配置 SendGoalOptions 绑定普通函数回调 jindu_huidiao，并发送目标
-// 提示：创建 Nav::SendGoalOptions xuanxiang;，直接把 jindu_huidiao 赋给 feedback_callback
+// 提示：创建 rclcpp_action::Client<Nav>::SendGoalOptions xuanxiang;，直接把 jindu_huidiao 赋给 feedback_callback
 //      （不要用 lambda），调用 kehu->async_send_goal(mubiao,xuanxiang)，
 //      等待受理 future 完成后取回 jieshou_qi；若 jieshou_qi 为空则 shibai_shu++ 并 continue。
 

@@ -33,7 +33,7 @@
 
 - **涉及位置**：`main()` 内 `GoalHandle::SharedPtr jieshou_qi;` 下方
 - **设计思路**：
-  1. 在 `rclcpp_action` 中，`Nav::SendGoalOptions` 结构体包含 `feedback_callback` 成员，其类型兼容直接赋值两参数普通函数 `jindu_huidiao`（**不需要 lambda，也不需要 `std::bind`**）。
+  1. 在 `rclcpp_action` 中，`rclcpp_action::Client<Nav>::SendGoalOptions` 结构体包含 `feedback_callback` 成员，其类型兼容直接赋值两参数普通函数 `jindu_huidiao`（**不需要 lambda，也不需要 `std::bind`**）。
   2. 调用 `kehu->async_send_goal(...)` 时把目标 `mubiao` 和选项 `xuanxiang` 一起传入（注意长参数调用遵循“每参数一行、闭括号单独换行”）。
   3. 用 `rclcpp::spin_until_future_complete(...)` 等待目标受理结果；只有确认受理 `future` 返回 `SUCCESS` 后再取回 `jieshou_qi`。
   4. 若 `jieshou_qi` 为空（被 Nav2 拒绝），打印原因、`shibai_shu++` 并 `continue` 跳过本点。
