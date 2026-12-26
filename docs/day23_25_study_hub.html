@@ -1,0 +1,1204 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ROS 2 Day 23–25 闯关复习台 · 离线单文件版</title>
+<style>
+  :root {
+    --bg: #0f172a;
+    --bg-elev: #162036;
+    --bg-card: #1b2842;
+    --bg-soft: #223252;
+    --text: #e6eef8;
+    --text-muted: #9fb2ca;
+    --border: #2f4368;
+    --accent: #38bdf8;
+    --accent-ink: #082f49;
+    --ok: #34d399;
+    --ok-bg: rgba(52, 211, 153, 0.14);
+    --warn: #fbbf24;
+    --warn-bg: rgba(251, 191, 36, 0.14);
+    --err: #fb7185;
+    --err-bg: rgba(251, 113, 133, 0.14);
+    --focus: #fde047;
+    --shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
+    --radius: 14px;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+    --sans: "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", system-ui, -apple-system, sans-serif;
+  }
+
+  [data-theme="light"] {
+    --bg: #f4f7fb;
+    --bg-elev: #ffffff;
+    --bg-card: #ffffff;
+    --bg-soft: #eaf0f8;
+    --text: #102138;
+    --text-muted: #4b617d;
+    --border: #cbd8e8;
+    --accent: #0284c7;
+    --accent-ink: #ffffff;
+    --ok: #047857;
+    --ok-bg: rgba(4, 120, 87, 0.1);
+    --warn: #b45309;
+    --warn-bg: rgba(180, 83, 9, 0.1);
+    --err: #be123c;
+    --err-bg: rgba(190, 18, 60, 0.1);
+    --focus: #d97706;
+    --shadow: 0 8px 24px rgba(15, 23, 42, 0.08);
+  }
+
+  * { box-sizing: border-box; }
+
+  html { scroll-behavior: smooth; }
+
+  body {
+    margin: 0;
+    min-height: 100dvh;
+    font-family: var(--sans);
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.6;
+    font-size: 15px;
+    transition: background-color 0.2s ease, color 0.2s ease;
+  }
+
+  .skip-link {
+    position: absolute;
+    left: -9999px;
+    top: 8px;
+    z-index: 999;
+    background: var(--accent);
+    color: var(--accent-ink);
+    padding: 8px 14px;
+    border-radius: 8px;
+    font-weight: 700;
+    text-decoration: none;
+  }
+  .skip-link:focus { left: 12px; }
+
+  :focus-visible {
+    outline: 3px solid var(--focus);
+    outline-offset: 2px;
+  }
+
+  header.topbar {
+    position: sticky;
+    top: 0;
+    z-index: 50;
+    background: var(--bg-elev);
+    border-bottom: 1px solid var(--border);
+    box-shadow: var(--shadow);
+  }
+
+  .topbar-inner {
+    max-width: 1120px;
+    margin: 0 auto;
+    padding: 12px 18px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+  }
+  .brand-badge {
+    width: 34px;
+    height: 34px;
+    border-radius: 10px;
+    background: var(--accent);
+    color: var(--accent-ink);
+    display: grid;
+    place-items: center;
+    font-weight: 800;
+    font-size: 13px;
+    flex-shrink: 0;
+  }
+  .brand h1 {
+    margin: 0;
+    font-size: 17px;
+    line-height: 1.25;
+  }
+  .brand p {
+    margin: 0;
+    font-size: 12px;
+    color: var(--text-muted);
+  }
+
+  .topbar-actions {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    flex-wrap: wrap;
+  }
+
+  button, .btn {
+    font: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    padding: 7px 12px;
+    border-radius: 9px;
+    border: 1px solid var(--border);
+    background: var(--bg-soft);
+    color: var(--text);
+    cursor: pointer;
+    transition: transform 0.12s ease, border-color 0.15s ease, background-color 0.15s ease;
+  }
+  button:hover { border-color: var(--accent); }
+  button:active { transform: translateY(1px); }
+
+  button.primary {
+    background: var(--accent);
+    color: var(--accent-ink);
+    border-color: var(--accent);
+  }
+
+  nav.tabs-wrap {
+    max-width: 1120px;
+    margin: 0 auto;
+    padding: 0 18px 10px;
+    overflow-x: auto;
+    scrollbar-width: thin;
+  }
+  .tablist {
+    display: flex;
+    gap: 8px;
+    min-width: max-content;
+  }
+  .tab-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 8px 14px;
+    border-radius: 999px;
+    background: transparent;
+    color: var(--text-muted);
+    border: 1px solid var(--border);
+    white-space: nowrap;
+  }
+  .tab-btn[aria-selected="true"] {
+    background: var(--accent);
+    color: var(--accent-ink);
+    border-color: var(--accent);
+  }
+  .kbd {
+    font-family: var(--mono);
+    font-size: 11px;
+    padding: 1px 5px;
+    border-radius: 5px;
+    border: 1px solid currentColor;
+    opacity: 0.78;
+  }
+
+  main {
+    max-width: 1120px;
+    margin: 0 auto;
+    padding: 20px 18px 56px;
+  }
+
+  .panel { display: none; }
+  .panel.active { display: block; animation: fadeIn 0.2s ease; }
+
+  @keyframes fadeIn {
+    from { opacity: 0; transform: translateY(4px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  .card {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 18px;
+    margin-bottom: 16px;
+    box-shadow: var(--shadow);
+  }
+  .card h2 {
+    margin: 0 0 8px;
+    font-size: 18px;
+  }
+  .card h3 {
+    margin: 14px 0 8px;
+    font-size: 15px;
+  }
+  .muted { color: var(--text-muted); font-size: 13px; }
+
+  .grid-2 {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px;
+  }
+
+  .flow-svg, .tf-svg {
+    width: 100%;
+    height: auto;
+    display: block;
+    background: var(--bg-elev);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 8px;
+  }
+
+  .blank-item {
+    border: 1px solid var(--border);
+    border-radius: 11px;
+    padding: 12px 14px;
+    background: var(--bg-elev);
+    margin-bottom: 10px;
+  }
+  .blank-item label {
+    display: block;
+    font-weight: 600;
+    margin-bottom: 6px;
+    font-size: 14px;
+  }
+  .blank-row {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    flex-wrap: wrap;
+  }
+  input[type="text"], input[type="number"], select, textarea {
+    font-family: var(--mono);
+    font-size: 13px;
+    padding: 8px 10px;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    background: var(--bg);
+    color: var(--text);
+    min-width: 0;
+  }
+  .blank-row input[type="text"] { flex: 1 1 220px; }
+  .pill {
+    display: inline-block;
+    font-size: 12px;
+    font-weight: 700;
+    padding: 2px 9px;
+    border-radius: 999px;
+  }
+  .pill.ok { background: var(--ok-bg); color: var(--ok); }
+  .pill.warn { background: var(--warn-bg); color: var(--warn); }
+  .pill.err { background: var(--err-bg); color: var(--err); }
+
+  .hint-text {
+    margin: 6px 0 0;
+    font-size: 12.5px;
+    color: var(--text-muted);
+  }
+
+  pre.cmd {
+    margin: 10px 0 0;
+    padding: 12px;
+    border-radius: 10px;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    font-family: var(--mono);
+    font-size: 12.5px;
+    overflow-x: auto;
+    white-space: pre-wrap;
+    word-break: break-all;
+  }
+
+  .sandbox-result {
+    padding: 12px 14px;
+    border-radius: 10px;
+    border: 1px solid var(--border);
+    margin-top: 12px;
+    font-size: 13.5px;
+  }
+  .sandbox-result.ok { background: var(--ok-bg); border-color: var(--ok); }
+  .sandbox-result.err { background: var(--err-bg); border-color: var(--err); }
+
+  .fault-btns {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 12px;
+  }
+  .fault-btn[aria-pressed="true"] {
+    background: var(--err-bg);
+    border-color: var(--err);
+    color: var(--err);
+  }
+  .fault-btn[data-fault="ok"][aria-pressed="true"] {
+    background: var(--ok-bg);
+    border-color: var(--ok);
+    color: var(--ok);
+  }
+
+  .table-wrap { overflow-x: auto; }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    min-width: 560px;
+    font-size: 13px;
+  }
+  th, td {
+    text-align: left;
+    padding: 9px 10px;
+    border-bottom: 1px solid var(--border);
+    vertical-align: top;
+  }
+  th {
+    background: var(--bg-soft);
+    font-weight: 700;
+  }
+  code {
+    font-family: var(--mono);
+    font-size: 12.5px;
+    background: var(--bg-soft);
+    padding: 1px 5px;
+    border-radius: 5px;
+  }
+
+  .flashcard {
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 20px;
+    background: var(--bg-elev);
+    min-height: 185px;
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 12px;
+  }
+  .flashcard-q { font-size: 17px; font-weight: 700; }
+  .flashcard-a {
+    padding: 12px 14px;
+    border-radius: 10px;
+    background: var(--bg-soft);
+    border-left: 4px solid var(--accent);
+    font-size: 14px;
+  }
+  .progress-bar {
+    height: 8px;
+    border-radius: 999px;
+    background: var(--bg-soft);
+    overflow: hidden;
+    margin: 8px 0;
+  }
+  .progress-fill {
+    height: 100%;
+    background: var(--accent);
+    transition: width 0.25s ease;
+  }
+  .timer-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+    margin: 10px 0;
+  }
+  .timer-num {
+    font-family: var(--mono);
+    font-size: 20px;
+    font-weight: 800;
+    min-width: 58px;
+  }
+
+  .toast {
+    position: fixed;
+    right: 16px;
+    bottom: 16px;
+    background: var(--bg-elev);
+    border: 1px solid var(--accent);
+    color: var(--text);
+    padding: 9px 14px;
+    border-radius: 10px;
+    font-size: 13px;
+    box-shadow: var(--shadow);
+    opacity: 0;
+    pointer-events: none;
+    transform: translateY(8px);
+    transition: opacity 0.18s ease, transform 0.18s ease;
+    z-index: 120;
+  }
+  .toast.show { opacity: 1; transform: translateY(0); }
+
+  dialog.shortcut-dlg {
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--bg-card);
+    color: var(--text);
+    padding: 18px 20px;
+    max-width: 460px;
+    width: calc(100% - 28px);
+    box-shadow: var(--shadow);
+  }
+  dialog.shortcut-dlg::backdrop { background: rgba(0, 0, 0, 0.55); }
+
+  .sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
+  }
+
+  footer.foot {
+    max-width: 1120px;
+    margin: 0 auto;
+    padding: 14px 18px 28px;
+    color: var(--text-muted);
+    font-size: 12.5px;
+    border-top: 1px solid var(--border);
+    display: flex;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+
+  @media (max-width: 768px) {
+    .grid-2 { grid-template-columns: 1fr; }
+    .topbar-inner { padding: 10px 14px; }
+    main { padding: 14px 14px 48px; }
+    .card { padding: 14px; }
+    .brand h1 { font-size: 15.5px; }
+  }
+
+  @media (max-width: 480px) {
+    body { font-size: 14px; }
+    .topbar-actions button { padding: 6px 9px; font-size: 12px; }
+    .tab-btn { padding: 7px 11px; font-size: 12.5px; }
+    .flashcard { padding: 14px; }
+    .flashcard-q { font-size: 15.5px; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      animation: none !important;
+      transition: none !important;
+      scroll-behavior: auto !important;
+    }
+  }
+</style>
+</head>
+<body>
+<a class="skip-link" href="#main-content">跳到主要内容</a>
+
+<header class="topbar">
+  <div class="topbar-inner">
+    <div class="brand">
+      <div class="brand-badge" aria-hidden="true">R2</div>
+      <div>
+        <h1>ROS 2 Day 23–25 闯关复习台</h1>
+        <p>纯离线单文件 · 遥控小车 / 代驾总管版 · 支持全键盘操作</p>
+      </div>
+    </div>
+    <div class="topbar-actions">
+      <button type="button" id="btn-shortcuts" aria-haspopup="dialog">快捷键 <span class="kbd">?</span></button>
+      <button type="button" id="btn-theme" aria-pressed="false">切换亮/暗 <span class="kbd">T</span></button>
+    </div>
+  </div>
+  <nav class="tabs-wrap" aria-label="复习关卡切换">
+    <div class="tablist" role="tablist">
+      <button type="button" class="tab-btn" role="tab" id="tab-d23" aria-controls="panel-d23" aria-selected="true" data-tab="d23">Day 23 留空自测 <span class="kbd">1</span></button>
+      <button type="button" class="tab-btn" role="tab" id="tab-d24" aria-controls="panel-d24" aria-selected="false" data-tab="d24">Day 24 参数沙箱 <span class="kbd">2</span></button>
+      <button type="button" class="tab-btn" role="tab" id="tab-d25" aria-controls="panel-d25" aria-selected="false" data-tab="d25">Day 25 TF2 诊断 <span class="kbd">3</span></button>
+      <button type="button" class="tab-btn" role="tab" id="tab-iv" aria-controls="panel-iv" aria-selected="false" data-tab="iv">面试闪卡 <span class="kbd">4</span></button>
+    </div>
+  </nav>
+</header>
+
+<main id="main-content" tabindex="-1">
+  <section class="panel active" id="panel-d23" role="tabpanel" aria-labelledby="tab-d23">
+    <div class="card">
+      <h2>Day 23 派单状态流（“代驾总管”大白话图解）</h2>
+      <p class="muted">记住核心区分：<code>FutureReturnCode::SUCCESS</code> = 电话打通拿到结算单；<code>ResultCode::SUCCEEDED</code> = 人真的送到站。</p>
+      <svg class="flow-svg" viewBox="0 0 820 120" role="img" aria-label="Nav2 Action 发送目标、节流反馈、超时退单与结果码判定流程图">
+        <defs>
+          <marker id="arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+            <path d="M 0 1 L 10 5 L 0 9 z" fill="currentColor" style="color:var(--accent)"></path>
+          </marker>
+        </defs>
+        <g font-size="12" font-family="system-ui,sans-serif" text-anchor="middle">
+          <rect x="14" y="34" width="120" height="52" rx="10" fill="var(--bg-soft)" stroke="var(--accent)" stroke-width="1.5"></rect>
+          <text x="74" y="56" fill="var(--text)" font-weight="700">派单 SendGoal</text>
+          <text x="74" y="74" fill="var(--text-muted)">绑定反馈回调</text>
+
+          <line x1="134" y1="60" x2="174" y2="60" stroke="var(--accent)" stroke-width="2" marker-end="url(#arr)"></line>
+
+          <rect x="176" y="34" width="130" height="52" rx="10" fill="var(--bg-soft)" stroke="var(--accent)" stroke-width="1.5"></rect>
+          <text x="241" y="56" fill="var(--text)" font-weight="700">接单回执小票</text>
+          <text x="241" y="74" fill="var(--text-muted)">空指针 = 拒单</text>
+
+          <line x1="306" y1="60" x2="346" y2="60" stroke="var(--accent)" stroke-width="2" marker-end="url(#arr)"></line>
+
+          <rect x="348" y="34" width="142" height="52" rx="10" fill="var(--bg-soft)" stroke="var(--accent)" stroke-width="1.5"></rect>
+          <text x="419" y="56" fill="var(--text)" font-weight="700">设闹钟等结果</text>
+          <text x="419" y="74" fill="var(--text-muted)">steady_clock 节流</text>
+
+          <line x1="490" y1="48" x2="548" y2="30" stroke="var(--warn)" stroke-width="2" marker-end="url(#arr)"></line>
+          <line x1="490" y1="72" x2="548" y2="90" stroke="var(--ok)" stroke-width="2" marker-end="url(#arr)"></line>
+
+          <rect x="550" y="8" width="252" height="44" rx="10" fill="var(--warn-bg)" stroke="var(--warn)" stroke-width="1.5"></rect>
+          <text x="676" y="28" fill="var(--warn)" font-weight="700">TIMEOUT → async_cancel_goal</text>
+          <text x="676" y="44" fill="var(--text-muted)">必须正式退单，不能光 continue</text>
+
+          <rect x="550" y="68" width="252" height="44" rx="10" fill="var(--ok-bg)" stroke="var(--ok)" stroke-width="1.5"></rect>
+          <text x="676" y="88" fill="var(--ok)" font-weight="700">SUCCESS → 查 jieguo.code</text>
+          <text x="676" y="104" fill="var(--text-muted)">区分 SUCCEEDED / ABORTED / CANCELED</text>
+        </g>
+      </svg>
+    </div>
+
+    <div class="card">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
+        <h2 style="margin:0;">6 处关键 API 留空自测</h2>
+        <div style="display:flex;gap:8px;align-items:center;">
+          <span class="pill ok" id="quiz-score">得分 0 / 6</span>
+          <button type="button" class="primary" id="btn-check-quiz">判分</button>
+          <button type="button" id="btn-reset-quiz">清空重测</button>
+        </div>
+      </div>
+      <p class="muted">特别提醒：<code>SendGoalOptions</code> 位于 <code>rclcpp_action::Client&lt;Nav&gt;::SendGoalOptions</code> 下。</p>
+      <div id="quiz-list"></div>
+    </div>
+  </section>
+
+  <section class="panel" id="panel-d24" role="tabpanel" aria-labelledby="tab-d24">
+    <div class="card">
+      <h2>Day 24 参数安检员沙箱（复刻 C++17 <code>canshu_huidiao</code>）</h2>
+      <p class="muted">模拟“先全部校验、后统一生效”。支持测试 <code>NaN</code>、<code>Inf</code>、越界、类型错误、运行期锁定路线以及“混合批原子回滚”。</p>
+      <div class="grid-2">
+        <div>
+          <div class="blank-item">
+            <label for="p-lunshu">zonglunshu（整数 1~100，支持热改）</label>
+            <input type="text" id="p-lunshu" value="3" style="width:100%;">
+          </div>
+          <div class="blank-item">
+            <label for="p-chaoshi">chaoshi_miao（整数 5~300，支持热改）</label>
+            <input type="text" id="p-chaoshi" value="60" style="width:100%;">
+          </div>
+          <div class="blank-item">
+            <label for="p-jiange">dayin_jiange（浮点 0.2~10.0，禁 NaN/Inf）</label>
+            <input type="text" id="p-jiange" value="1.0" style="width:100%;">
+          </div>
+          <div class="blank-item">
+            <label for="p-luxian">尝试运行期修改 luxian_x？（默认不改）</label>
+            <select id="p-luxian" style="width:100%;">
+              <option value="skip">不修改（推荐）</option>
+              <option value="edit">模拟传入 luxian_x=[1.0,2.0]</option>
+            </select>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button type="button" class="primary" id="btn-run-sandbox">提交安检</button>
+            <button type="button" id="btn-preset-nan">填 NaN 陷阱</button>
+            <button type="button" id="btn-preset-batch">填混合非法批</button>
+          </div>
+        </div>
+        <div>
+          <div class="blank-item">
+            <strong>当前共享账本（<code>std::atomic</code> 快照）</strong>
+            <p class="muted" id="atomic-state" style="font-family:var(--mono);margin:8px 0 0;"></p>
+          </div>
+          <div class="sandbox-result ok" id="sandbox-out" aria-live="polite">
+            等待提交校验……
+          </div>
+          <h3>对应 CLI 命令（一键复制）</h3>
+          <pre class="cmd" id="param-cmd"></pre>
+          <button type="button" id="btn-copy-param" style="margin-top:8px;">复制命令</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="panel" id="panel-d25" role="tabpanel" aria-labelledby="tab-d25">
+    <div class="card">
+      <h2>Day 25 <code>xiaobai</code> TF2 故障诊断模拟器</h2>
+      <p class="muted">点击下面场景，即时观察哪条边断了、异常类型属于哪个 <code>catch</code> 分支，以及立刻能跑的 <code>ros2</code> 排查命令。</p>
+      <div class="fault-btns" role="group" aria-label="TF2 故障场景选择">
+        <button type="button" class="fault-btn" data-fault="ok" aria-pressed="true">正常连通</button>
+        <button type="button" class="fault-btn" data-fault="lookup" aria-pressed="false">LookupException（拼错帧名）</button>
+        <button type="button" class="fault-btn" data-fault="conn" aria-pressed="false">ConnectivityException（断成两截）</button>
+        <button type="button" class="fault-btn" data-fault="extrap" aria-pressed="false">ExtrapolationException（忘开仿真时钟）</button>
+        <button type="button" class="fault-btn" data-fault="nan" aria-pressed="false">零四元数 / NaN 脏数据</button>
+      </div>
+      <div class="grid-2">
+        <svg class="tf-svg" viewBox="0 0 460 270" role="img" aria-label="xiaobai 机器人 TF2 坐标树示意图">
+          <g font-family="ui-monospace,monospace" font-size="12" text-anchor="middle">
+            <line id="edge-map-odom" x1="230" y1="48" x2="230" y2="96" stroke="var(--ok)" stroke-width="3"></line>
+            <text x="315" y="76" fill="var(--text-muted)" font-size="10.5">AMCL（低频校正）</text>
+
+            <line id="edge-odom-base" x1="230" y1="132" x2="230" y2="178" stroke="var(--ok)" stroke-width="3"></line>
+            <text x="322" y="158" fill="var(--text-muted)" font-size="10.5">差速插件（连续平滑）</text>
+
+            <line id="edge-base-laser" x1="190" y1="205" x2="80" y2="232" stroke="var(--accent)" stroke-width="2"></line>
+            <line id="edge-base-lw" x1="215" y1="214" x2="180" y2="232" stroke="var(--accent)" stroke-width="2"></line>
+            <line id="edge-base-rw" x1="245" y1="214" x2="280" y2="232" stroke="var(--accent)" stroke-width="2"></line>
+            <line id="edge-base-caster" x1="270" y1="205" x2="380" y2="232" stroke="var(--accent)" stroke-width="2"></line>
+
+            <rect x="170" y="14" width="120" height="34" rx="8" fill="var(--bg-soft)" stroke="var(--ok)" stroke-width="2" id="node-map"></rect>
+            <text x="230" y="36" fill="var(--text)" font-weight="700">map</text>
+
+            <rect x="170" y="96" width="120" height="36" rx="8" fill="var(--bg-soft)" stroke="var(--ok)" stroke-width="2" id="node-odom"></rect>
+            <text x="230" y="119" fill="var(--text)" font-weight="700">odom</text>
+
+            <rect x="170" y="178" width="120" height="36" rx="8" fill="var(--bg-soft)" stroke="var(--ok)" stroke-width="2" id="node-base"></rect>
+            <text x="230" y="201" fill="var(--text)" font-weight="700">base_link</text>
+
+            <rect x="24" y="232" width="106" height="28" rx="7" fill="var(--bg-soft)" stroke="var(--accent)"></rect>
+            <text x="77" y="250" fill="var(--text)" font-size="11">laser_link</text>
+
+            <rect x="138" y="232" width="84" height="28" rx="7" fill="var(--bg-soft)" stroke="var(--accent)"></rect>
+            <text x="180" y="250" fill="var(--text)" font-size="11">left_wheel</text>
+
+            <rect x="238" y="232" width="88" height="28" rx="7" fill="var(--bg-soft)" stroke="var(--accent)"></rect>
+            <text x="282" y="250" fill="var(--text)" font-size="11">right_wheel</text>
+
+            <rect x="336" y="232" width="104" height="28" rx="7" fill="var(--bg-soft)" stroke="var(--accent)"></rect>
+            <text x="388" y="250" fill="var(--text)" font-size="11">caster_wheel</text>
+          </g>
+        </svg>
+        <div>
+          <div class="sandbox-result ok" id="tf-diag-box" aria-live="polite" style="margin-top:0;"></div>
+          <h3>立刻排查命令</h3>
+          <pre class="cmd" id="tf-cmd"></pre>
+          <button type="button" id="btn-copy-tf" style="margin-top:8px;">复制命令</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px;">
+        <h2 style="margin:0;">高频报错速查表（按 <span class="kbd">/</span> 搜索）</h2>
+        <input type="text" id="faq-search" placeholder="输入关键词，例如 NaN、取消、句柄…" aria-label="搜索报错速查表">
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th scope="col">关卡</th><th scope="col">报错 / 现象</th><th scope="col">大白话原因</th><th scope="col">解决动作</th></tr>
+          </thead>
+          <tbody id="faq-body"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <section class="panel" id="panel-iv" role="tabpanel" aria-labelledby="tab-iv">
+    <div class="card">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
+        <h2 style="margin:0;">30 秒秋招模拟面试闪卡</h2>
+        <span class="pill ok" id="iv-progress">已掌握 0 / 12</span>
+      </div>
+      <div class="progress-bar" aria-hidden="true"><div class="progress-fill" id="iv-bar" style="width:0%"></div></div>
+      <div class="timer-row">
+        <span>倒计时：</span>
+        <span class="timer-num" id="iv-timer" aria-live="off">30s</span>
+        <button type="button" id="btn-timer">开始 / 重置 30s <span class="kbd">S</span></button>
+        <button type="button" id="btn-prev-card">上一题 <span class="kbd">K</span></button>
+        <button type="button" id="btn-next-card">下一题 <span class="kbd">J</span></button>
+        <button type="button" class="primary" id="btn-master">标记已掌握</button>
+      </div>
+      <div class="flashcard" id="flashcard" tabindex="0" role="button" aria-expanded="false" aria-label="点击或按空格翻转查看参考答案">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+          <span class="pill warn" id="iv-tag"></span>
+          <span class="muted" id="iv-idx"></span>
+        </div>
+        <div class="flashcard-q" id="iv-q"></div>
+        <div class="flashcard-a" id="iv-a" hidden></div>
+        <div class="muted" id="iv-hint">点击卡片或按 <span class="kbd">Space</span> 翻面查看 30 秒口述参考答案</div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<dialog class="shortcut-dlg" id="shortcut-dlg" aria-labelledby="dlg-title">
+  <h2 id="dlg-title" style="margin:0 0 10px;">键盘快捷键速查</h2>
+  <table style="min-width:0;width:100%;">
+    <tbody>
+      <tr><td><span class="kbd">1</span>–<span class="kbd">4</span></td><td>切换 Day 23 / 24 / 25 / 面试闪卡</td></tr>
+      <tr><td><span class="kbd">/</span></td><td>跳转到报错表并聚焦搜索框</td></tr>
+      <tr><td><span class="kbd">J</span> / <span class="kbd">K</span></td><td>下一张 / 上一张面试闪卡</td></tr>
+      <tr><td><span class="kbd">Space</span></td><td>翻转当前面试闪卡</td></tr>
+      <tr><td><span class="kbd">S</span></td><td>开始或重置 30 秒面试倒计时</td></tr>
+      <tr><td><span class="kbd">T</span></td><td>切换深色 / 浅色高对比主题</td></tr>
+      <tr><td><span class="kbd">?</span> / <span class="kbd">Esc</span></td><td>打开/关闭本窗口或清空搜索</td></tr>
+    </tbody>
+  </table>
+  <div style="text-align:right;margin-top:12px;">
+    <button type="button" class="primary" id="btn-close-dlg">知道了</button>
+  </div>
+</dialog>
+
+<footer class="foot">
+  <span>Companion: <code>docs/day23_hints_and_faq.md</code> · <code>day24_practice_guide.md</code> · <code>day25_practice_guide.md</code> · <code>day23_25_handbook_and_faq.md</code></span>
+  <span>零外部依赖 · 无数据上传 · 支持窄屏与键盘无障碍</span>
+</footer>
+
+<script>
+(() => {
+  const $ = (sel, el = document) => el.querySelector(sel);
+  const $$ = (sel, el = document) => Array.from(el.querySelectorAll(sel));
+  function esc(s) {
+    return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+  }
+
+  const toastEl = $("#toast");
+  let toastTimer = null;
+  function notify(msg) {
+    toastEl.textContent = msg;
+    toastEl.classList.add("show");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => toastEl.classList.remove("show"), 2000);
+  }
+
+  function copyText(text, label) {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(() => notify("已复制" + label)).catch(() => fallbackCopy(text, label));
+    } else {
+      fallbackCopy(text, label);
+    }
+  }
+  function fallbackCopy(text, label) {
+    const ta = document.createElement("textarea");
+    ta.value = text;
+    ta.setAttribute("readonly", "");
+    ta.style.position = "fixed";
+    ta.style.left = "-9999px";
+    document.body.appendChild(ta);
+    ta.select();
+    try {
+      document.execCommand("copy");
+      notify("已复制" + label);
+    } catch {
+      notify("复制失败，请手动选中");
+    }
+    ta.remove();
+  }
+
+  const tabs = $$(".tab-btn");
+  const panels = $$(".panel");
+  let currentTab = "d23";
+
+  function switchTab(id) {
+    currentTab = id;
+    tabs.forEach((b) => {
+      const on = b.dataset.tab === id;
+      b.setAttribute("aria-selected", on ? "true" : "false");
+      b.tabIndex = on ? 0 : -1;
+    });
+    panels.forEach((p) => p.classList.toggle("active", p.id === "panel-" + id));
+  }
+
+  tabs.forEach((btn, idx) => {
+    btn.addEventListener("click", () => switchTab(btn.dataset.tab));
+    btn.addEventListener("keydown", (e) => {
+      if (e.key === "ArrowRight") {
+        const next = tabs[(idx + 1) % tabs.length];
+        next.focus();
+        switchTab(next.dataset.tab);
+      } else if (e.key === "ArrowLeft") {
+        const prev = tabs[(idx - 1 + tabs.length) % tabs.length];
+        prev.focus();
+        switchTab(prev.dataset.tab);
+      }
+    });
+  });
+
+  const themeBtn = $("#btn-theme");
+  function setTheme(mode) {
+    document.documentElement.setAttribute("data-theme", mode);
+    themeBtn.setAttribute("aria-pressed", mode === "light" ? "true" : "false");
+    try { localStorage.setItem("ros2_hub_theme", mode); } catch {}
+  }
+  try {
+    const saved = localStorage.getItem("ros2_hub_theme");
+    if (saved === "light" || saved === "dark") setTheme(saved);
+    else if (window.matchMedia && window.matchMedia("(prefers-color-scheme: light)").matches) setTheme("light");
+  } catch {}
+  themeBtn.addEventListener("click", () => {
+    const cur = document.documentElement.getAttribute("data-theme");
+    setTheme(cur === "dark" ? "light" : "dark");
+    notify(cur === "dark" ? "已切到浅色高对比主题" : "已切到深色护眼主题");
+  });
+
+  const dlg = $("#shortcut-dlg");
+  $("#btn-shortcuts").addEventListener("click", () => dlg.showModal());
+  $("#btn-close-dlg").addEventListener("click", () => dlg.close());
+
+  const quizData = [
+    { q: "① 获取不受系统校时倒跳影响的跑表当前时刻：", ans: ["std::chrono::steady_clock::now()", "steady_clock::now()"], hint: "提示：steady_clock 的静态成员函数 now()" },
+    { q: "② SendGoalOptions 中用于绑定进度反馈普通函数的成员名：", ans: ["feedback_callback"], hint: "提示：feedback_ + callback" },
+    { q: "③ 把 int 秒数 chaoshi_miao 包装成超时参数传给 spin_until_future_complete：", ans: ["std::chrono::seconds(chaoshi_miao)", "chrono::seconds(chaoshi_miao)"], hint: "提示：std::chrono::seconds(...)" },
+    { q: "④ 超时后向 Nav2 正式退单的客户端异步方法名：", ans: ["async_cancel_goal"], hint: "提示：与 async_send_goal 对称" },
+    { q: "⑤ 结算单表示“小车真抵达目标点”的 ResultCode 枚举常量：", ans: ["rclcpp_action::ResultCode::SUCCEEDED", "ResultCode::SUCCEEDED"], hint: "提示：注意是 SUCCEEDED，不是 SUCCESS" },
+    { q: "⑥ Day 24 动态参数回调注册方法（返回值句柄必须保活）：", ans: ["add_on_set_parameters_callback"], hint: "提示：add_on_set_..._callback" }
+  ];
+
+  const quizList = $("#quiz-list");
+  quizData.forEach((item, i) => {
+    const div = document.createElement("div");
+    div.className = "blank-item";
+    div.innerHTML = `<label for="q-${i}">${item.q}</label>
+      <div class="blank-row">
+        <input type="text" id="q-${i}" placeholder="输入 C++ API 名称……">
+        <span class="pill" id="q-res-${i}" hidden></span>
+        <button type="button" data-hint="${i}">提示</button>
+      </div>
+      <p class="hint-text" id="q-hint-${i}" hidden>${item.hint}</p>`;
+    quizList.appendChild(div);
+  });
+
+  quizList.addEventListener("click", (e) => {
+    const btn = e.target.closest("button[data-hint]");
+    if (!btn) return;
+    const h = $("#q-hint-" + btn.dataset.hint);
+    h.hidden = !h.hidden;
+  });
+
+  function normCode(s) {
+    return s.replace(/\s+/g, "").toLowerCase();
+  }
+
+  $("#btn-check-quiz").addEventListener("click", () => {
+    let ok = 0;
+    quizData.forEach((item, i) => {
+      const val = normCode($("#q-" + i).value);
+      const badge = $("#q-res-" + i);
+      badge.hidden = false;
+      const pass = item.ans.some((a) => normCode(a) === val);
+      if (pass) {
+        ok++;
+        badge.className = "pill ok";
+        badge.textContent = "正确";
+      } else {
+        badge.className = "pill err";
+        badge.textContent = "再想想";
+      }
+    });
+    $("#quiz-score").textContent = `得分 ${ok} / ${quizData.length}`;
+    notify(`自测判分完成：${ok} / ${quizData.length}`);
+  });
+
+  $("#btn-reset-quiz").addEventListener("click", () => {
+    quizData.forEach((_, i) => {
+      $("#q-" + i).value = "";
+      $("#q-res-" + i).hidden = true;
+      $("#q-hint-" + i).hidden = true;
+    });
+    $("#quiz-score").textContent = `得分 0 / ${quizData.length}`;
+    notify("已清空全部答案");
+  });
+
+  const atomic = { zonglunshu: 2, chaoshi_miao: 45, dayin_jiange: 1.0 };
+  function renderAtomic() {
+    $("#atomic-state").textContent = `zonglunshu=${atomic.zonglunshu} | chaoshi_miao=${atomic.chaoshi_miao}s | dayin_jiange=${atomic.dayin_jiange}s`;
+  }
+  function updateParamCmd() {
+    const parts = [];
+    const l = $("#p-lunshu").value.trim();
+    const c = $("#p-chaoshi").value.trim();
+    const j = $("#p-jiange").value.trim();
+    if (l) parts.push(`ros2 param set /patrol_day24_node zonglunshu ${l}`);
+    if (c) parts.push(`ros2 param set /patrol_day24_node chaoshi_miao ${c}`);
+    if (j) parts.push(`ros2 param set /patrol_day24_node dayin_jiange ${j}`);
+    if ($("#p-luxian").value === "edit") parts.push(`ros2 param set /patrol_day24_node luxian_x "[1.0,2.0]"`);
+    $("#param-cmd").textContent = parts.join("\n");
+  }
+  function runSandbox() {
+    updateParamCmd();
+    const rawL = $("#p-lunshu").value.trim();
+    const rawC = $("#p-chaoshi").value.trim();
+    const rawJ = $("#p-jiange").value.trim();
+    const luxianEdit = $("#p-luxian").value === "edit";
+    const out = $("#sandbox-out");
+
+    const staged = {};
+    if (!/^-?\d+$/.test(rawL)) {
+      out.className = "sandbox-result err";
+      out.textContent = "拒绝（整批回滚）：zonglunshu 必须是整数类型，当前账本未改动。";
+      return;
+    }
+    const lv = Number(rawL);
+    if (lv < 1 || lv > 100) {
+      out.className = "sandbox-result err";
+      out.textContent = "拒绝（整批回滚）：zonglunshu 必须在 1 到 100 之间，当前账本未改动。";
+      return;
+    }
+    staged.zonglunshu = lv;
+
+    if (!/^-?\d+$/.test(rawC)) {
+      out.className = "sandbox-result err";
+      out.textContent = "拒绝（整批回滚）：chaoshi_miao 必须是整数类型，当前账本未改动。";
+      return;
+    }
+    const cv = Number(rawC);
+    if (cv < 5 || cv > 300) {
+      out.className = "sandbox-result err";
+      out.textContent = "拒绝（整批回滚）：chaoshi_miao 必须在 5 到 300 秒之间，当前账本未改动。";
+      return;
+    }
+    staged.chaoshi_miao = cv;
+
+    const jv = Number(rawJ);
+    if (!rawJ || !Number.isFinite(jv) || /^(-?\d+)$/.test(rawJ) && !rawJ.includes(".")) {
+      out.className = "sandbox-result err";
+      out.textContent = "拒绝（整批回滚）：dayin_jiange 必须是带小数点的有限浮点数（禁 NaN / Inf / 整数写法），当前账本未改动。";
+      return;
+    }
+    if (jv < 0.2 || jv > 10.0) {
+      out.className = "sandbox-result err";
+      out.textContent = "拒绝（整批回滚）：dayin_jiange 必须在 0.2 到 10.0 秒之间，当前账本未改动。";
+      return;
+    }
+    staged.dayin_jiange = jv;
+
+    if (luxianEdit) {
+      out.className = "sandbox-result err";
+      out.textContent = "拒绝（整批回滚）：巡逻路线 luxian_x/luxian_y 仅支持启动 YAML 加载，禁止运行期热改！";
+      return;
+    }
+
+    atomic.zonglunshu = staged.zonglunshu;
+    atomic.chaoshi_miao = staged.chaoshi_miao;
+    atomic.dayin_jiange = staged.dayin_jiange;
+    renderAtomic();
+    out.className = "sandbox-result ok";
+    out.textContent = `全部通过并原子提交：zonglunshu=${atomic.zonglunshu}，chaoshi_miao=${atomic.chaoshi_miao}s，dayin_jiange=${atomic.dayin_jiange}s。`;
+  }
+  renderAtomic();
+  updateParamCmd();
+  $("#btn-run-sandbox").addEventListener("click", runSandbox);
+  $("#btn-preset-nan").addEventListener("click", () => {
+    $("#p-lunshu").value = "3";
+    $("#p-chaoshi").value = "60";
+    $("#p-jiange").value = "NaN";
+    $("#p-luxian").value = "skip";
+    runSandbox();
+  });
+  $("#btn-preset-batch").addEventListener("click", () => {
+    $("#p-lunshu").value = "50";
+    $("#p-chaoshi").value = "1";
+    $("#p-jiange").value = "1.0";
+    $("#p-luxian").value = "skip";
+    runSandbox();
+  });
+  $("#btn-copy-param").addEventListener("click", () => copyText($("#param-cmd").textContent, "参数命令"));
+
+  const tfFaults = {
+    ok: {
+      cls: "ok",
+      edge: "none",
+      msg: "TF 树完整连通：map -> odom -> base_link 与静态雷达坐标全部就绪，发单门禁通过。",
+      cmd: "ros2 run tf2_ros tf2_echo map base_link"
+    },
+    lookup: {
+      cls: "err",
+      edge: "base",
+      msg: "LookupException（断树 / 拼错帧名）：找不到 base_typo 或 AMCL 还没发 map，进入第一个 catch 分支。",
+      cmd: "ros2 run jazzy_cpp_smoke tf2_guard_day25 --ros-args -p use_sim_time:=true -p tf_cheti_zhen:=base_typo"
+    },
+    conn: {
+      cls: "err",
+      edge: "map-odom",
+      msg: "ConnectivityException（两段孤岛没修桥）：map->odom 断链，两棵树各自存在但无法互相变换。",
+      cmd: "ros2 run tf2_tools view_frames"
+    },
+    extrap: {
+      cls: "err",
+      edge: "odom-base",
+      msg: "ExtrapolationException（时间外推）：节点忘开 use_sim_time:=true 或直接查 now() 导致请求落在缓存时间窗外。",
+      cmd: "ros2 param get /tf2_guard_day25_node use_sim_time\nros2 topic hz /clock"
+    },
+    nan: {
+      cls: "err",
+      edge: "base",
+      msg: "脏数据拦截：零四元数 (0,0,0,0) 或 NaN 平移会被 Jazzy Buffer::setTransform 与我们函数双层拦截。",
+      cmd: "ros2 topic echo /tf --once"
+    }
+  };
+
+  function setFault(key) {
+    const info = tfFaults[key];
+    $$(".fault-btn").forEach((b) => b.setAttribute("aria-pressed", b.dataset.fault === key ? "true" : "false"));
+    const box = $("#tf-diag-box");
+    box.className = "sandbox-result " + info.cls;
+    box.textContent = info.msg;
+    $("#tf-cmd").textContent = info.cmd;
+
+    const eMO = $("#edge-map-odom");
+    const eOB = $("#edge-odom-base");
+    const nBase = $("#node-base");
+    eMO.setAttribute("stroke", "var(--ok)");
+    eMO.setAttribute("stroke-dasharray", "");
+    eOB.setAttribute("stroke", "var(--ok)");
+    eOB.setAttribute("stroke-dasharray", "");
+    nBase.setAttribute("stroke", "var(--ok)");
+
+    if (info.edge === "map-odom") {
+      eMO.setAttribute("stroke", "var(--err)");
+      eMO.setAttribute("stroke-dasharray", "6 5");
+    } else if (info.edge === "odom-base") {
+      eOB.setAttribute("stroke", "var(--warn)");
+      eOB.setAttribute("stroke-dasharray", "6 5");
+    } else if (info.edge === "base") {
+      nBase.setAttribute("stroke", "var(--err)");
+    }
+  }
+  $$(".fault-btn").forEach((b) => b.addEventListener("click", () => setFault(b.dataset.fault)));
+  setFault("ok");
+  $("#btn-copy-tf").addEventListener("click", () => copyText($("#tf-cmd").textContent, "排查命令"));
+
+  const faqRows = [
+    ["Day 23", "SendGoalOptions is not a member of Nav", "写在了消息类型名下", "改用 rclcpp_action::Client<Nav>::SendGoalOptions"],
+    ["Day 23", "超时后小车仍往旧点猛开", "只写了 continue 没发退单请求", "先调 async_cancel_goal 并短超时等待"],
+    ["Day 23", "撞墙却打印“已到达”", "只看了 FutureReturnCode::SUCCESS", "拆包判断 jieguo.code == ResultCode::SUCCEEDED"],
+    ["Day 23", "终端被剩余距离疯狂刷屏", "忘记更新 shangci_dayin=xianzai", "每次打印后立刻刷新 steady_clock 时刻"],
+    ["Day 24", "改参数成功但安检回调不打印", "返回值句柄没存变量被析构", "用 auto canshu_jubing=add_on_set_parameters_callback(...) 保活"],
+    ["Day 24", "dayin_jiange=NaN 绕过范围判断", "IEEE 754 中 NaN<0.2 和 NaN>10 均为 false", "范围判断前先加 !std::isfinite(zhi)"],
+    ["Day 24", "ParameterModifiedInCallbackException", "回调内调用了 jiedian->set_parameter", "回调里只校验并写入自己的 std::atomic 变量"],
+    ["Day 24", "YAML 加载后仍是默认值", "节点名不匹配或漏了双下划线", "确认 patrol_day24_node 与 ros__parameters 缩进"],
+    ["Day 25", "ExtrapolationException", "仿真环境忘开 use_sim_time 或查 now()", "启动加 -p use_sim_time:=true，监控用 TimePointZero"],
+    ["Day 25", "LookupException 被父类提前吃掉", "TransformException 写在了子类前面", "按子类→父类顺序排列 catch"],
+    ["Day 25", "重试时小车原地抽搐打转", "超时重试前没取消旧目标", "每次超时先等退单完成，再冷静等待重试"],
+    ["Day 25", "按 Ctrl+C 在冷静期卡好几秒", "整段 sleep_for(seconds(N)) 不响应中断", "改用 100ms 切片循环 kexing_dengdai_haomiao"]
+  ];
+  function renderFaq(kw = "") {
+    const q = kw.trim().toLowerCase();
+    const tbody = $("#faq-body");
+    const matched = faqRows.filter((r) => !q || r.some((c) => c.toLowerCase().includes(q)));
+    tbody.innerHTML = matched.length
+      ? matched.map((r) => `<tr><td><span class="pill ok">${esc(r[0])}</span></td><td>${esc(r[1])}</td><td>${esc(r[2])}</td><td><code>${esc(r[3])}</code></td></tr>`).join("")
+      : `<tr><td colspan="4" class="muted">没有匹配“${esc(kw)}”的条目，按 Esc 清空搜索。</td></tr>`;
+  }
+  renderFaq();
+  const faqInput = $("#faq-search");
+  faqInput.addEventListener("input", () => renderFaq(faqInput.value));
+
+  const cards = [
+    ["Day 23", "spin_until_future_complete 返回 SUCCESS，是不是说明一定到达了？", "不是。FutureReturnCode::SUCCESS 只代表拿到了结算单；必须再拆开 jieguo_future.get().code 判断是不是 ResultCode::SUCCEEDED，区分 ABORTED 和 CANCELED。"],
+    ["Day 23", "单点等待超时后，为什么不能直接 continue？", "continue 只是客户端不听了，Nav2 服务端还在执行旧目标。必须先 async_cancel_goal 正式退单并短超时等待确认，避免双单冲突。"],
+    ["Day 23", "进度打印节流为什么用 steady_clock 而不是 system_clock？", "system_clock 会被 NTP 校时回调产生负数间隔；steady_clock 单调递增不倒跳，最适合节流和耗时统计。"],
+    ["Day 23", "feedback_callback 什么时候可以直接传普通函数？", "无需绑定类成员 this、只需打印或读写全局状态时，两参数自由函数零捕获、最清晰；绑定成员函数时才常用 lambda 或 std::bind。"],
+    ["Day 24", "ROS 2 为什么必须先 declare_parameter 再 get_parameter？", "防止 YAML 拼错参数名被悄悄忽略，同时让 ros2 param describe 生成自描述类型、范围与说明文档。"],
+    ["Day 24", "add_on_set_parameters_callback 返回句柄为什么不能丢？", "它是回调聘书，析构即自动注销回调；丢了表现为 set 成功但校验函数完全不触发。"],
+    ["Day 24", "on_set 回调里为什么不能调 set_parameter？且 NaN 怎么防？", "回调内改参数会抛 ParameterModifiedInCallbackException 防递归；浮点校验必须先判 !std::isfinite(zhi)，防止 NaN 穿透区间判断。"],
+    ["Day 24", "将来切 MultiThreadedExecutor，动态参数怎么保线程安全？", "标量用 std::atomic；多字段强关联结构体用 std::mutex 或双缓冲切换，并遵循“先全校验再统一提交”防改一半。"],
+    ["Day 25", "为什么是 map -> odom -> base_link 三层而不是两层？", "odom->base_link 连续平滑供局部控制用；map->odom 由 AMCL 吸收漂移允许跳变，合起来既准又不抖飞。"],
+    ["Day 25", "TF ExtrapolationException 常见原因与排查顺序？", "① 仿真忘开 use_sim_time:=true；② 频率太低或延迟大；③ 用 now() 查未来时刻。先查时钟，再 view_frames，必要时改 TimePointZero。"],
+    ["Day 25", "TransformListener 后台线程为何不和主线程 spin 冲突？", "Jazzy 中 spin_thread=true 会建独立回调组（不自动进节点执行器）和专用线程 spin，并设 setUsingDedicatedThread(true) 支持超时。"],
+    ["Day 25", "客户端重试与 Nav2 内部 BT Recovery 怎么配合不打架？", "分层负责：Nav2 BT 做秒级清图/倒车/旋转；客户端留足超时窗口后再做取消、TF 留档、冷静重试和上限跳过。"]
+  ];
+
+  let cardIdx = 0;
+  let flipped = false;
+  const mastered = new Set();
+  let timerSec = 30;
+  let timerHandle = null;
+
+  function renderCard() {
+    const [tag, q, a] = cards[cardIdx];
+    $("#iv-tag").textContent = tag;
+    $("#iv-idx").textContent = `第 ${cardIdx + 1} / ${cards.length} 题`;
+    $("#iv-q").textContent = q;
+    $("#iv-a").textContent = a;
+    $("#iv-a").hidden = !flipped;
+    $("#iv-hint").hidden = flipped;
+    $("#flashcard").setAttribute("aria-expanded", flipped ? "true" : "false");
+    $("#btn-master").textContent = mastered.has(cardIdx) ? "取消已掌握" : "标记已掌握";
+    $("#iv-progress").textContent = `已掌握 ${mastered.size} / ${cards.length}`;
+    $("#iv-bar").style.width = `${Math.round((mastered.size / cards.length) * 100)}%`;
+  }
+  function flipCard() {
+    flipped = !flipped;
+    renderCard();
+  }
+  function resetTimer(start = false) {
+    clearInterval(timerHandle);
+    timerHandle = null;
+    timerSec = 30;
+    $("#iv-timer").textContent = "30s";
+    if (start) {
+      timerHandle = setInterval(() => {
+        timerSec--;
+        $("#iv-timer").textContent = timerSec > 0 ? timerSec + "s" : "时间到!";
+        if (timerSec <= 0) {
+          clearInterval(timerHandle);
+          timerHandle = null;
+          notify("30 秒时间到，可按 Space 看参考答案");
+        }
+      }, 1000);
+    }
+  }
+  $("#flashcard").addEventListener("click", flipCard);
+  $("#flashcard").addEventListener("keydown", (e) => {
+    if (e.key === " " || e.key === "Enter") {
+      e.preventDefault();
+      flipCard();
+    }
+  });
+  $("#btn-prev-card").addEventListener("click", () => {
+    cardIdx = (cardIdx - 1 + cards.length) % cards.length;
+    flipped = false;
+    resetTimer(false);
+    renderCard();
+  });
+  $("#btn-next-card").addEventListener("click", () => {
+    cardIdx = (cardIdx + 1) % cards.length;
+    flipped = false;
+    resetTimer(false);
+    renderCard();
+  });
+  $("#btn-timer").addEventListener("click", () => resetTimer(true));
+  $("#btn-master").addEventListener("click", () => {
+    if (mastered.has(cardIdx)) mastered.delete(cardIdx);
+    else mastered.add(cardIdx);
+    renderCard();
+  });
+  renderCard();
+
+  document.addEventListener("keydown", (e) => {
+    const tag = (e.target && e.target.tagName) ? e.target.tagName.toLowerCase() : "";
+    const typing = tag === "input" || tag === "textarea" || tag === "select";
+
+    if (e.key === "Escape") {
+      if (dlg.open) dlg.close();
+      else if (faqInput.value) {
+        faqInput.value = "";
+        renderFaq("");
+        notify("已清空搜索");
+      }
+      return;
+    }
+    if (typing) return;
+
+    if (e.key === "1") switchTab("d23");
+    else if (e.key === "2") switchTab("d24");
+    else if (e.key === "3") switchTab("d25");
+    else if (e.key === "4") switchTab("iv");
+    else if (e.key === "/") {
+      e.preventDefault();
+      switchTab("d25");
+      faqInput.focus();
+    } else if (e.key === "t" || e.key === "T") {
+      themeBtn.click();
+    } else if (e.key === "?") {
+      if (dlg.open) dlg.close();
+      else dlg.showModal();
+    } else if (currentTab === "iv") {
+      if (e.key === "j" || e.key === "J") $("#btn-next-card").click();
+      else if (e.key === "k" || e.key === "K") $("#btn-prev-card").click();
+      else if (e.key === "s" || e.key === "S") resetTimer(true);
+      else if (e.key === " ") {
+        e.preventDefault();
+        flipCard();
+      }
+    }
+  });
+})();
+</script>
+</body>
+</html>

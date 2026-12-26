@@ -1,5 +1,6 @@
 # ROS2 Day 23 挖空练习指南
 
+> 导航：**Day 23 指南** · [Day 23 答案](day23_hints_and_faq.md) · [Day 24](day24_practice_guide.md) · [Day 25](day25_practice_guide.md) · [总手册与架构图](day23_25_handbook_and_faq.md) · [离线复习台](day23_25_study_hub.html)  
 > 配套骨架文件：`src/jazzy_cpp_smoke/src/patrol_day23_template.cpp`  
 > 参考基线：`src/jazzy_cpp_smoke/src/patrol_node.cpp`（**请勿覆盖原文件**，保持 Day 22 闭环可随时编译运行）
 

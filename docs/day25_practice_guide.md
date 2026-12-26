@@ -1,5 +1,6 @@
 # ROS2 Day 25 挖空练习指南：TF2 坐标监听、断树/超时排错与巡逻重试恢复
 
+> 导航：[Day 23 指南](day23_practice_guide.md) · [Day 23 答案](day23_hints_and_faq.md) · [Day 24](day24_practice_guide.md) · **Day 25** · [总手册与架构图](day23_25_handbook_and_faq.md) · [离线复习台](day23_25_study_hub.html)  
 > 配套骨架文件：`src/jazzy_cpp_smoke/src/tf2_guard_day25_template.cpp`  
 > 参考基线：`src/jazzy_cpp_smoke/src/patrol_node.cpp`（**请勿覆盖原文件**，保证 Day 22 闭环随时可编译运行）  
 > 启用说明：`tf2_guard_day25_template.cpp` 默认**未加入** `CMakeLists.txt`，不影响现有 `colcon build`；完成 TODO 后按本文第 9 节临时补充 TF2 依赖并编译。
