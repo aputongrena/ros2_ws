@@ -2,18 +2,30 @@
 <?xml-model href="http://download.ros.org/schema/package_format3.xsd" schematypens="http://www.w3.org/2001/XMLSchema"?>
 <package format="3">
   <name>jazzy_cpp_smoke</name>
-  <version>0.0.0</version>
-  <description>TODO: Package description</description>
-  <maintainer email="robot@todo.todo">robot</maintainer>
-  <license>TODO: License declaration</license>
+  <version>0.1.0</version>
+  <description>基于 ROS 2 Jazzy 的移动机器人 C++ 学习与实践功能包，涵盖 Gazebo 仿真、激光雷达三向绕障、Slam Toolbox 建图、Nav2 自主导航与 Action 多点巡逻。</description>
+  <maintainer email="aputongrena@users.noreply.github.com">aputongrena</maintainer>
+  <license>MIT</license>
 
   <buildtool_depend>ament_cmake</buildtool_depend>
 
   <depend>rclcpp</depend>
+  <depend>std_msgs</depend>
+  <depend>geometry_msgs</depend>
   <depend>sensor_msgs</depend>
-
   <depend>rclcpp_action</depend>
   <depend>nav2_msgs</depend>
+
+  <exec_depend>ament_index_python</exec_depend>
+  <exec_depend>launch</exec_depend>
+  <exec_depend>launch_ros</exec_depend>
+  <exec_depend>robot_state_publisher</exec_depend>
+  <exec_depend>ros_gz_sim</exec_depend>
+  <exec_depend>ros_gz_bridge</exec_depend>
+  <exec_depend>slam_toolbox</exec_depend>
+  <exec_depend>nav2_bringup</exec_depend>
+  <exec_depend>rviz2</exec_depend>
+
   <test_depend>ament_lint_auto</test_depend>
   <test_depend>ament_lint_common</test_depend>
 
