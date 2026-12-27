@@ -1,0 +1,945 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ROS 2 Day 26–30 Nav2 底层攻坚复习台 · 纯离线单文件版</title>
+<style>
+  :root {
+    --bg: #0f172a;
+    --bg-elev: #162036;
+    --bg-card: #1b2842;
+    --bg-soft: #223252;
+    --text: #e6eef8;
+    --text-muted: #9fb2ca;
+    --border: #2f4368;
+    --accent: #38bdf8;
+    --accent-ink: #082f49;
+    --ok: #34d399;
+    --ok-bg: rgba(52, 211, 153, 0.14);
+    --warn: #fbbf24;
+    --warn-bg: rgba(251, 191, 36, 0.14);
+    --err: #fb7185;
+    --err-bg: rgba(251, 113, 133, 0.14);
+    --focus: #fde047;
+    --shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
+    --radius: 14px;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+    --sans: "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", system-ui, -apple-system, sans-serif;
+  }
+
+  [data-theme="light"] {
+    --bg: #f4f7fb;
+    --bg-elev: #ffffff;
+    --bg-card: #ffffff;
+    --bg-soft: #eaf0f8;
+    --text: #102138;
+    --text-muted: #4b617d;
+    --border: #cbd8e8;
+    --accent: #0284c7;
+    --accent-ink: #ffffff;
+    --ok: #047857;
+    --ok-bg: rgba(4, 120, 87, 0.1);
+    --warn: #b45309;
+    --warn-bg: rgba(180, 83, 9, 0.1);
+    --err: #be123c;
+    --err-bg: rgba(190, 18, 60, 0.1);
+    --focus: #d97706;
+    --shadow: 0 8px 24px rgba(15, 23, 42, 0.08);
+  }
+
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0;
+    min-height: 100dvh;
+    font-family: var(--sans);
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.6;
+    font-size: 15px;
+    transition: background-color 0.2s ease, color 0.2s ease;
+  }
+
+  .skip-link {
+    position: absolute;
+    left: -9999px;
+    top: 8px;
+    z-index: 999;
+    background: var(--accent);
+    color: var(--accent-ink);
+    padding: 8px 14px;
+    border-radius: 8px;
+    font-weight: 700;
+    text-decoration: none;
+  }
+  .skip-link:focus { left: 12px; }
+
+  :focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+
+  header.topbar {
+    position: sticky;
+    top: 0;
+    z-index: 50;
+    background: var(--bg-elev);
+    border-bottom: 1px solid var(--border);
+    box-shadow: var(--shadow);
+  }
+  .topbar-inner {
+    max-width: 1140px;
+    margin: 0 auto;
+    padding: 12px 18px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+  .brand { display: flex; align-items: center; gap: 10px; }
+  .brand-badge {
+    width: 36px;
+    height: 36px;
+    border-radius: 10px;
+    background: var(--accent);
+    color: var(--accent-ink);
+    display: grid;
+    place-items: center;
+    font-weight: 800;
+    font-size: 12px;
+    flex-shrink: 0;
+  }
+  .brand h1 { margin: 0; font-size: 17px; line-height: 1.25; }
+  .brand p { margin: 0; font-size: 12px; color: var(--text-muted); }
+  .topbar-actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+
+  button, .btn {
+    font: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    padding: 7px 12px;
+    border-radius: 9px;
+    border: 1px solid var(--border);
+    background: var(--bg-soft);
+    color: var(--text);
+    cursor: pointer;
+    transition: transform 0.12s ease, border-color 0.15s ease, background-color 0.15s ease;
+  }
+  button:hover { border-color: var(--accent); }
+  button:active { transform: translateY(1px); }
+  button:disabled { opacity: 0.45; cursor: not-allowed; }
+  button.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+  button.danger { background: var(--err-bg); color: var(--err); border-color: var(--err); }
+  button.good { background: var(--ok-bg); color: var(--ok); border-color: var(--ok); }
+
+  nav.tabs-wrap {
+    max-width: 1140px;
+    margin: 0 auto;
+    padding: 0 18px 10px;
+    overflow-x: auto;
+    scrollbar-width: thin;
+  }
+  .tablist { display: flex; gap: 8px; min-width: max-content; }
+  .tab-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 8px 14px;
+    border-radius: 999px;
+    background: transparent;
+    color: var(--text-muted);
+    border: 1px solid var(--border);
+    white-space: nowrap;
+  }
+  .tab-btn[aria-selected="true"] {
+    background: var(--accent);
+    color: var(--accent-ink);
+    border-color: var(--accent);
+  }
+  .kbd {
+    font-family: var(--mono);
+    font-size: 11px;
+    padding: 1px 5px;
+    border-radius: 5px;
+    border: 1px solid currentColor;
+    opacity: 0.8;
+  }
+
+  main { max-width: 1140px; margin: 0 auto; padding: 20px 18px 56px; }
+  .panel { display: none; }
+  .panel.active { display: block; animation: fadeIn 0.2s ease; }
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
+
+  .card {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 18px;
+    margin-bottom: 16px;
+    box-shadow: var(--shadow);
+  }
+  .card h2 { margin: 0 0 6px; font-size: 18px; }
+  .card h3 { margin: 14px 0 8px; font-size: 15px; }
+  .muted { color: var(--text-muted); font-size: 13px; }
+
+  .state-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    gap: 10px;
+    margin: 14px 0;
+  }
+  .state-box {
+    padding: 12px;
+    border-radius: 12px;
+    border: 1.5px solid var(--border);
+    background: var(--bg-soft);
+    text-align: center;
+    font-weight: 700;
+    transition: all 0.2s ease;
+  }
+  .state-box small { display: block; font-weight: 400; color: var(--text-muted); font-size: 12px; }
+  .state-box.current {
+    border-color: var(--accent);
+    background: rgba(56, 189, 248, 0.16);
+    box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.2);
+  }
+  .state-box.current.err { border-color: var(--err); background: var(--err-bg); }
+  .state-box.current.ok { border-color: var(--ok); background: var(--ok-bg); }
+
+  .btn-row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin: 10px 0; }
+  .pill {
+    display: inline-block;
+    font-size: 12px;
+    font-weight: 700;
+    padding: 2px 9px;
+    border-radius: 999px;
+    border: 1px solid var(--border);
+  }
+  .pill.ok { color: var(--ok); background: var(--ok-bg); border-color: var(--ok); }
+  .pill.warn { color: var(--warn); background: var(--warn-bg); border-color: var(--warn); }
+  .pill.err { color: var(--err); background: var(--err-bg); border-color: var(--err); }
+
+  .metrics-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    gap: 10px;
+    margin: 12px 0;
+  }
+  .metric {
+    padding: 10px 12px;
+    border-radius: 10px;
+    background: var(--bg-soft);
+    border: 1px solid var(--border);
+  }
+  .metric span { display: block; font-size: 12px; color: var(--text-muted); }
+  .metric strong { font-family: var(--mono); font-size: 16px; }
+
+  .log-box {
+    font-family: var(--mono);
+    font-size: 12.5px;
+    background: var(--bg-elev);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 10px 12px;
+    max-height: 190px;
+    overflow-y: auto;
+    white-space: pre-wrap;
+    line-height: 1.5;
+  }
+
+  .progress-wrap {
+    height: 14px;
+    background: var(--bg-soft);
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    overflow: hidden;
+    margin: 10px 0;
+  }
+  .progress-bar {
+    height: 100%;
+    width: 0%;
+    background: var(--accent);
+    transition: width 0.25s ease;
+  }
+
+  .ring-grid {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 10px;
+    margin: 14px 0;
+  }
+  .ring-slot {
+    padding: 12px 8px;
+    border-radius: 12px;
+    border: 1.5px dashed var(--border);
+    background: var(--bg-soft);
+    text-align: center;
+    min-height: 92px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 4px;
+    font-family: var(--mono);
+    font-size: 12px;
+  }
+  .ring-slot.filled { border-style: solid; border-color: var(--ok); background: var(--ok-bg); }
+  .ring-slot .ptr-badge { font-size: 11px; font-weight: 700; color: var(--warn); }
+
+  .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  .field { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: 8px 0; }
+  select, input[type="text"], input[type="number"] {
+    font: inherit;
+    font-size: 13px;
+    padding: 7px 10px;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    background: var(--bg-elev);
+    color: var(--text);
+  }
+  input[type="text"] { width: 100%; max-width: 360px; }
+
+  table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 13px; }
+  th, td { text-align: left; padding: 9px 10px; border-bottom: 1px solid var(--border); vertical-align: top; }
+  th { color: var(--text-muted); font-weight: 700; background: var(--bg-soft); }
+  code { font-family: var(--mono); background: var(--bg-soft); padding: 1px 5px; border-radius: 5px; font-size: 12.5px; }
+
+  .flashcard {
+    border: 1.5px solid var(--border);
+    border-radius: 14px;
+    padding: 22px;
+    background: var(--bg-soft);
+    cursor: pointer;
+    min-height: 170px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 12px;
+  }
+  .flashcard:hover { border-color: var(--accent); }
+  .fc-q { font-size: 17px; font-weight: 700; }
+  .fc-a { padding: 12px; border-radius: 10px; background: var(--bg-card); border-left: 4px solid var(--ok); }
+
+  dialog {
+    background: var(--bg-card);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 20px;
+    max-width: 440px;
+    width: 92%;
+    box-shadow: var(--shadow);
+  }
+  dialog::backdrop { background: rgba(0, 0, 0, 0.55); }
+
+  .sr-live {
+    position: fixed;
+    bottom: 14px;
+    right: 14px;
+    max-width: 320px;
+    background: var(--bg-elev);
+    border: 1px solid var(--accent);
+    border-radius: 10px;
+    padding: 8px 12px;
+    font-size: 12.5px;
+    box-shadow: var(--shadow);
+    z-index: 60;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.2s ease;
+  }
+  .sr-live.show { opacity: 1; }
+
+  @media (max-width: 760px) {
+    .two-col { grid-template-columns: 1fr; }
+    .ring-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .topbar-inner { padding: 10px 14px; }
+    main { padding: 14px 12px 48px; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+</style>
+</head>
+<body>
+<a class="skip-link" href="#main-content">跳到主要内容</a>
+
+<header class="topbar">
+  <div class="topbar-inner">
+    <div class="brand">
+      <div class="brand-badge">D26-30</div>
+      <div>
+        <h1>ROS 2 Day 26–30 Nav2 底层攻坚复习台</h1>
+        <p>纯静态 · 零外链 · 离线可跑 · 5 大核心考点交互模拟器 + 20 张面试闪卡</p>
+      </div>
+    </div>
+    <div class="topbar-actions">
+      <button id="btn-theme" type="button" aria-label="切换深浅色主题">浅色模式 <span class="kbd">T</span></button>
+      <button id="btn-help" type="button" aria-label="查看快捷键帮助">快捷键 <span class="kbd">?</span></button>
+    </div>
+  </div>
+  <nav class="tabs-wrap" aria-label="学习模块切换">
+    <div class="tablist" role="tablist">
+      <button class="tab-btn" role="tab" id="tab-d26" data-panel="d26" aria-selected="true" aria-controls="panel-d26">Day 26 生命周期 <span class="kbd">1</span></button>
+      <button class="tab-btn" role="tab" id="tab-d27" data-panel="d27" aria-selected="false" aria-controls="panel-d27">Day 27 Action 抢占 <span class="kbd">2</span></button>
+      <button class="tab-btn" role="tab" id="tab-d28" data-panel="d28" aria-selected="false" aria-controls="panel-d28">Day 28 回调组隔离 <span class="kbd">3</span></button>
+      <button class="tab-btn" role="tab" id="tab-d29" data-panel="d29" aria-selected="false" aria-controls="panel-d29">Day 29 RingBuffer <span class="kbd">4</span></button>
+      <button class="tab-btn" role="tab" id="tab-d30" data-panel="d30" aria-selected="false" aria-controls="panel-d30">Day 30 闪卡与排错 <span class="kbd">5</span></button>
+    </div>
+  </nav>
+</header>
+
+<main id="main-content">
+  <section class="panel active" id="panel-d26" role="tabpanel" aria-labelledby="tab-d26">
+    <div class="card">
+      <h2>Day 26：LifecycleNode 状态机与异常回滚模拟器</h2>
+      <p class="muted">把小车电源总闸按顺序拉开，也可以打开故障注入开关体验 <code>FAILURE</code> 回退原状态与 <code>ERROR</code> 进入 <code>ErrorProcessing</code> 回收资源。</p>
+      <div class="state-grid" id="lc-states">
+        <div class="state-box current" data-lc="Unconfigured">Unconfigured<small>未配置 · 零资源</small></div>
+        <div class="state-box" data-lc="Inactive">Inactive<small>待机 · 发布者关闸</small></div>
+        <div class="state-box" data-lc="Active">Active<small>激活 · 允许发速度</small></div>
+        <div class="state-box" data-lc="ErrorProcessing">ErrorProcessing<small>急诊回收 · on_error</small></div>
+        <div class="state-box" data-lc="Finalized">Finalized<small>已终结 · 不可复活</small></div>
+      </div>
+      <div class="field">
+        <label><input type="checkbox" id="lc-fault-fail"> 注入软失败 <code>FAILURE</code>（回退原态）</label>
+        <label><input type="checkbox" id="lc-fault-err"> 注入严重错误 <code>ERROR</code>（触发 <code>on_error</code>）</label>
+        <label><input type="checkbox" id="lc-fault-fatal"> 不可恢复故障（<code>on_error</code> 返回 <code>FAILURE</code> → Finalized）</label>
+      </div>
+      <div class="btn-row">
+        <button class="primary" type="button" data-lc-cmd="configure">configure</button>
+        <button class="good" type="button" data-lc-cmd="activate">activate</button>
+        <button type="button" data-lc-cmd="deactivate">deactivate</button>
+        <button type="button" data-lc-cmd="cleanup">cleanup</button>
+        <button class="danger" type="button" data-lc-cmd="shutdown">shutdown</button>
+        <button type="button" id="lc-reset">重置节点</button>
+      </div>
+      <div class="metrics-grid">
+        <div class="metric"><span>发布者存在</span><strong id="lc-pub-exists">false</strong></div>
+        <div class="metric"><span>发布者放行 /cmd_vel</span><strong id="lc-pub-active">false</strong></div>
+        <div class="metric"><span>安全刹车次数</span><strong id="lc-brake-cnt">0</strong></div>
+        <div class="metric"><span>异常回滚次数</span><strong id="lc-roll-cnt">0</strong></div>
+      </div>
+      <h3>状态迁移日志</h3>
+      <div class="log-box" id="lc-log" aria-live="polite"></div>
+    </div>
+  </section>
+
+  <section class="panel" id="panel-d27" role="tabpanel" aria-labelledby="tab-d27">
+    <div class="card">
+      <h2>Day 27：Action 抢占式导航与安全急停模拟器</h2>
+      <p class="muted">体验前台接单体检（拒 <code>NaN</code> 与越界）、单活抢占递增 <code>xuhao</code>、周期 <code>Feedback</code> 与取消先归零刹车。</p>
+      <div class="btn-row">
+        <button class="primary" type="button" id="act-send-ok">发送合法 Goal (4.0, 3.0)</button>
+        <button class="good" type="button" id="act-preempt">抢占发送新 Goal (2.0, 1.5)</button>
+        <button type="button" id="act-send-bad">发送非法 Goal (NaN / 越界)</button>
+        <button type="button" id="act-step">推进 1 拍 Feedback</button>
+        <button class="danger" type="button" id="act-cancel">主动 Cancel 安全急停</button>
+        <button type="button" id="act-reset">重置派单台</button>
+      </div>
+      <div class="progress-wrap" aria-label="导航进度条"><div class="progress-bar" id="act-bar"></div></div>
+      <div class="metrics-grid">
+        <div class="metric"><span>当前任务状态</span><strong id="act-status">IDLE</strong></div>
+        <div class="metric"><span>当前独占 xuhao</span><strong id="act-seq">0</strong></div>
+        <div class="metric"><span>剩余距离 (m)</span><strong id="act-dist">0.00</strong></div>
+        <div class="metric"><span>线速度 (m/s)</span><strong id="act-speed">0.00</strong></div>
+        <div class="metric"><span>抢占次数</span><strong id="act-pre-cnt">0</strong></div>
+        <div class="metric"><span>急停刹车次数</span><strong id="act-estop-cnt">0</strong></div>
+      </div>
+      <h3>Action 服务端事件时间轴</h3>
+      <div class="log-box" id="act-log" aria-live="polite"></div>
+    </div>
+  </section>
+
+  <section class="panel" id="panel-d28" role="tabpanel" aria-labelledby="tab-d28">
+    <div class="card">
+      <h2>Day 28：MultiThreadedExecutor 与 CallbackGroup 防死锁沙箱</h2>
+      <p class="muted">切换执行器与回调组策略，一眼看清“是否自我死锁”“高频雷达会不会被慢速规划卡住”“需不需要自己加 <code>std::mutex</code>”。</p>
+      <div class="two-col">
+        <div>
+          <div class="field">
+            <label for="ex-mode">选择执行器与回调组模式：</label>
+            <select id="ex-mode">
+              <option value="single">SingleThreadedExecutor（单线程）</option>
+              <option value="mt-same">MultiThreaded + 同一个 MutuallyExclusive 组</option>
+              <option value="mt-split" selected>MultiThreaded + 隔离双 MutuallyExclusive 组</option>
+              <option value="mt-reent">MultiThreaded + Reentrant 可重入组</option>
+            </select>
+          </div>
+          <div class="btn-row">
+            <button class="primary" type="button" id="ex-run">模拟“同步等待 + 高频雷达并发”</button>
+          </div>
+        </div>
+        <div class="metrics-grid" id="ex-result">
+          <div class="metric"><span>死锁风险判定</span><strong id="ex-deadlock">无死锁</strong></div>
+          <div class="metric"><span>预测并发峰值</span><strong id="ex-peak">&gt;= 2</strong></div>
+          <div class="metric"><span>高频雷达阻塞</span><strong id="ex-jitter">已隔离</strong></div>
+          <div class="metric"><span>共享容器加锁</span><strong id="ex-lock">跨组需加锁</strong></div>
+        </div>
+      </div>
+      <h3>工程结论与源码建议</h3>
+      <div class="log-box" id="ex-explain" aria-live="polite"></div>
+    </div>
+  </section>
+
+  <section class="panel" id="panel-d29" role="tabpanel" aria-labelledby="tab-d29">
+    <div class="card">
+      <h2>Day 29：零拷贝 RingBuffer 环形缓冲可视化（容量=6）</h2>
+      <p class="muted">观察 <code>tou_</code>（最老读指针）、<code>wei_</code>（下一写指针）、满队覆写淘汰与“跳过旧帧取最新”。全程仅移动 <code>unique_ptr</code> 地址，零点云复制。</p>
+      <div class="btn-row">
+        <button class="primary" type="button" id="rb-push">写入 1 帧 (std::move)</button>
+        <button class="good" type="button" id="rb-burst">突发连写 4 帧（测覆写）</button>
+        <button type="button" id="rb-pop-old">消费最老帧 (FIFO)</button>
+        <button type="button" id="rb-pop-new">取最新并清空积压</button>
+        <button class="danger" type="button" id="rb-clear">清空缓冲（保留丢帧账本）</button>
+      </div>
+      <div class="ring-grid" id="rb-grid" aria-label="6 槽位环形缓冲示意图"></div>
+      <div class="metrics-grid">
+        <div class="metric"><span>tou_ / wei_</span><strong id="rb-ptrs">0 / 0</strong></div>
+        <div class="metric"><span>当前有效帧数</span><strong id="rb-count">0 / 6</strong></div>
+        <div class="metric"><span>累计丢帧数</span><strong id="rb-drop">0</strong></div>
+        <div class="metric"><span>累计零拷贝转移</span><strong id="rb-moves">0</strong></div>
+      </div>
+      <div class="log-box" id="rb-log" aria-live="polite"></div>
+    </div>
+  </section>
+
+  <section class="panel" id="panel-d30" role="tabpanel" aria-labelledby="tab-d30">
+    <div class="card">
+      <h2>Day 30：迷你 Nav2 综合闪卡（20 题 · 30 秒倒计时）</h2>
+      <div class="btn-row" style="justify-content:space-between;">
+        <div><span class="pill ok" id="iv-tag">Day 26</span> <span class="muted" id="iv-idx">第 1 / 20 题</span></div>
+        <div><strong id="iv-timer" style="font-family:var(--mono);">30s</strong> <span class="muted" id="iv-progress">已掌握 0 / 20</span></div>
+      </div>
+      <div class="progress-wrap"><div class="progress-bar" id="iv-bar"></div></div>
+      <div class="flashcard" id="flashcard" role="button" tabindex="0" aria-expanded="false">
+        <div class="fc-q" id="iv-q"></div>
+        <div class="fc-a" id="iv-a" hidden></div>
+        <div class="muted" id="iv-hint">点击卡片或按 Space 查看 30 秒标准答法</div>
+      </div>
+      <div class="btn-row">
+        <button type="button" id="btn-prev-card">上一题 <span class="kbd">K</span></button>
+        <button class="primary" type="button" id="btn-next-card">下一题 <span class="kbd">J</span></button>
+        <button type="button" id="btn-timer">开始 30s 计时 <span class="kbd">S</span></button>
+        <button class="good" type="button" id="btn-master">标记已掌握</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Day 26–30 高频报错与面试深水坑速查</h2>
+      <div class="field">
+        <label for="faq-search">关键词检索：</label>
+        <input id="faq-search" type="text" placeholder="输入 ESTOP / NaN / Reentrant / cancel / move...">
+      </div>
+      <table>
+        <thead>
+          <tr><th>模块</th><th>常见症状 / 深水坑</th><th>根因</th><th>修复方案</th></tr>
+        </thead>
+        <tbody id="faq-body"></tbody>
+      </table>
+    </div>
+  </section>
+</main>
+
+<dialog id="help-dlg" aria-labelledby="help-title">
+  <h2 id="help-title" style="margin-top:0;">快捷键说明</h2>
+  <ul class="muted" style="line-height:1.9;padding-left:18px;">
+    <li><code>1</code> – <code>5</code>：切换 Day 26–30 五个互动模块</li>
+    <li><code>/</code>：直达 Day 30 高频排错表并聚焦搜索框</li>
+    <li><code>J</code> / <code>K</code>：闪卡下一题 / 上一题</li>
+    <li><code>Space</code>：翻转当前闪卡显示参考答法</li>
+    <li><code>S</code>：启动或重置 30 秒面试倒计时</li>
+    <li><code>T</code>：切换深色护眼 / 浅色高对比主题</li>
+    <li><code>Esc</code>：关闭弹窗或清空搜索词</li>
+  </ul>
+  <button type="button" class="primary" id="btn-close-help">知道了</button>
+</dialog>
+
+<div class="sr-live" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+(() => {
+  const $ = (sel) => document.querySelector(sel);
+  const $$ = (sel) => Array.from(document.querySelectorAll(sel));
+  const esc = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+
+  let toastTimer = null;
+  function notify(msg) {
+    const el = $("#toast");
+    el.textContent = msg;
+    el.classList.add("show");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => el.classList.remove("show"), 2600);
+  }
+
+  let currentTab = "d26";
+  function switchTab(id) {
+    currentTab = id;
+    $$(".tab-btn").forEach((b) => b.setAttribute("aria-selected", b.dataset.panel === id ? "true" : "false"));
+    $$(".panel").forEach((p) => p.classList.toggle("active", p.id === "panel-" + id));
+  }
+  $$(".tab-btn").forEach((b) => b.addEventListener("click", () => switchTab(b.dataset.panel)));
+
+  const themeBtn = $("#btn-theme");
+  themeBtn.addEventListener("click", () => {
+    const root = document.documentElement;
+    const next = root.getAttribute("data-theme") === "dark" ? "light" : "dark";
+    root.setAttribute("data-theme", next);
+    themeBtn.innerHTML = (next === "dark" ? "浅色模式" : "深色模式") + ' <span class="kbd">T</span>';
+  });
+
+  const dlg = $("#help-dlg");
+  $("#btn-help").addEventListener("click", () => dlg.showModal());
+  $("#btn-close-help").addEventListener("click", () => dlg.close());
+
+  /* ---------- Day 26 LifecycleNode Simulator ---------- */
+  const lc = { state: "Unconfigured", pubExists: false, pubActive: false, brakes: 0, rollbacks: 0, logs: [] };
+  function lcLog(line) {
+    lc.logs.unshift(line);
+    if (lc.logs.length > 10) lc.logs.pop();
+    $("#lc-log").textContent = lc.logs.join("\n");
+  }
+  function lcRender() {
+    $$("#lc-states .state-box").forEach((el) => {
+      const match = el.dataset.lc === lc.state;
+      el.classList.toggle("current", match);
+      el.classList.toggle("ok", match && lc.state === "Active");
+      el.classList.toggle("err", match && (lc.state === "ErrorProcessing" || lc.state === "Finalized"));
+    });
+    $("#lc-pub-exists").textContent = String(lc.pubExists);
+    $("#lc-pub-active").textContent = String(lc.pubActive);
+    $("#lc-brake-cnt").textContent = String(lc.brakes);
+    $("#lc-roll-cnt").textContent = String(lc.rollbacks);
+  }
+  function lcTransition(cmd) {
+    const fail = $("#lc-fault-fail").checked;
+    const err = $("#lc-fault-err").checked;
+    const fatal = $("#lc-fault-fatal").checked;
+    if (lc.state === "Finalized") {
+      lcLog(`[拒绝] Finalized 是终结态，拒绝 ${cmd}`);
+      notify("Finalized 不可复活");
+      return;
+    }
+    if (cmd === "shutdown") {
+      if (lc.pubActive) { lc.brakes++; lc.pubActive = false; }
+      lc.pubExists = false;
+      const prev = lc.state;
+      lc.state = "Finalized";
+      lcLog(`[shutdown] ${prev} -> Finalized（已刹车并彻底释放资源）`);
+      lcRender();
+      return;
+    }
+    if (err && (cmd === "configure" || cmd === "activate" || cmd === "cleanup")) {
+      const prev = lc.state;
+      lc.state = "ErrorProcessing";
+      lc.rollbacks++;
+      if (lc.pubActive) { lc.brakes++; lc.pubActive = false; }
+      lc.pubExists = false;
+      if (fatal) {
+        lc.state = "Finalized";
+        lcLog(`[ERROR] ${prev} -> ErrorProcessing -> on_error(FAILURE) -> Finalized`);
+      } else {
+        lc.state = "Unconfigured";
+        lcLog(`[ERROR] ${prev} -> ErrorProcessing -> on_error(SUCCESS) -> Unconfigured`);
+      }
+      lcRender();
+      return;
+    }
+    if (cmd === "configure" && lc.state === "Unconfigured") {
+      if (fail) { lc.rollbacks++; lcLog("[FAILURE] on_configure 软失败，回退 Unconfigured"); }
+      else { lc.pubExists = true; lc.pubActive = false; lc.state = "Inactive"; lcLog("[SUCCESS] Unconfigured -> Inactive（发布者已建但关闸）"); }
+    } else if (cmd === "activate" && lc.state === "Inactive") {
+      if (fail) { lc.rollbacks++; lcLog("[FAILURE] on_activate 软失败，安全停留 Inactive"); }
+      else { lc.pubActive = true; lc.state = "Active"; lcLog("[SUCCESS] Inactive -> Active（已放行 /cmd_vel）"); }
+    } else if (cmd === "deactivate" && lc.state === "Active") {
+      lc.brakes++; lc.pubActive = false; lc.state = "Inactive";
+      lcLog("[SUCCESS] Active -> Inactive（已先发零速刹车再关闸）");
+    } else if (cmd === "cleanup" && lc.state === "Inactive") {
+      if (fail) { lc.rollbacks++; lcLog("[FAILURE] on_cleanup 软失败，保持 Inactive"); }
+      else { lc.pubExists = false; lc.pubActive = false; lc.state = "Unconfigured"; lcLog("[SUCCESS] Inactive -> Unconfigured（资源已释放）"); }
+    } else {
+      lcLog(`[拒绝非法迁移] 当前状态 ${lc.state} 不允许直接执行 ${cmd}`);
+    }
+    lcRender();
+  }
+  $$("[data-lc-cmd]").forEach((btn) => btn.addEventListener("click", () => lcTransition(btn.dataset.lcCmd)));
+  $("#lc-reset").addEventListener("click", () => {
+    Object.assign(lc, { state: "Unconfigured", pubExists: false, pubActive: false, brakes: 0, rollbacks: 0, logs: [] });
+    lcLog("[初始化] 节点已重置到 Unconfigured");
+    lcRender();
+  });
+  lcLog("[初始化] 节点创建完成，当前状态=Unconfigured");
+  lcRender();
+
+  /* ---------- Day 27 Action Preemption Simulator ---------- */
+  const act = { status: "IDLE", seq: 0, totalDist: 0, dist: 0, speed: 0, preempts: 0, estops: 0, logs: [] };
+  function actLog(line) {
+    act.logs.unshift(line);
+    if (act.logs.length > 10) act.logs.pop();
+    $("#act-log").textContent = act.logs.join("\n");
+  }
+  function actRender() {
+    $("#act-status").textContent = act.status;
+    $("#act-seq").textContent = String(act.seq);
+    $("#act-dist").textContent = act.dist.toFixed(2);
+    $("#act-speed").textContent = act.speed.toFixed(2);
+    $("#act-pre-cnt").textContent = String(act.preempts);
+    $("#act-estop-cnt").textContent = String(act.estops);
+    const pct = act.totalDist > 0 ? Math.min(100, Math.round(((act.totalDist - act.dist) / act.totalDist) * 100)) : 0;
+    $("#act-bar").style.width = `${act.status === "SUCCEEDED" ? 100 : pct}%`;
+  }
+  $("#act-send-ok").addEventListener("click", () => {
+    if (act.status === "EXECUTING") { act.preempts++; act.estops++; actLog(`[抢占] 旧任务 xuhao=${act.seq} 已刹车并结算 CANCELED`); }
+    act.seq++; act.totalDist = 5.0; act.dist = 5.0; act.speed = 0.4; act.status = "EXECUTING";
+    actLog(`[ACCEPT] 接单 xuhao=${act.seq} 目标(4.0, 3.0) 欧氏距离=5.00m`);
+    actRender();
+  });
+  $("#act-preempt").addEventListener("click", () => {
+    if (act.status === "EXECUTING") {
+      act.preempts++; act.estops++;
+      actLog(`[抢占] 旧任务 xuhao=${act.seq} 检测到序号变更 -> 零速急停 -> CANCELED`);
+    }
+    act.seq++; act.totalDist = 2.5; act.dist = 2.5; act.speed = 0.4; act.status = "EXECUTING";
+    actLog(`[ACCEPT] 新任务 xuhao=${act.seq} 接管控制权 目标(2.0, 1.5)`);
+    actRender();
+  });
+  $("#act-send-bad").addEventListener("click", () => {
+    actLog("[REJECT] 目标含 NaN 或超出 [-20, 20] 米边界，前台已拦截拒单");
+    notify("非法 Goal 已被 handle_goal 拒绝");
+  });
+  $("#act-step").addEventListener("click", () => {
+    if (act.status !== "EXECUTING") { actLog("[提示] 当前没有执行中的任务，请先发送合法 Goal"); return; }
+    act.dist = Math.max(0, act.dist - 0.8);
+    if (act.dist <= 0.1) {
+      act.dist = 0; act.speed = 0; act.estops++; act.status = "SUCCEEDED";
+      actLog(`[SUCCEEDED] xuhao=${act.seq} 到达目标容差圈，已零速停稳`);
+    } else {
+      actLog(`[Feedback] xuhao=${act.seq} 剩余距离=${act.dist.toFixed(2)}m`);
+    }
+    actRender();
+  });
+  $("#act-cancel").addEventListener("click", () => {
+    if (act.status !== "EXECUTING") { actLog("[提示] 当前无活跃任务可取消"); return; }
+    act.speed = 0; act.estops++; act.status = "CANCELED";
+    actLog(`[Cancel ACCEPT] xuhao=${act.seq} 已先执行零速急停并结算 CANCELED`);
+    actRender();
+  });
+  $("#act-reset").addEventListener("click", () => {
+    Object.assign(act, { status: "IDLE", seq: 0, totalDist: 0, dist: 0, speed: 0, preempts: 0, estops: 0, logs: [] });
+    actLog("[初始化] 抢占式 Action 服务端就绪");
+    actRender();
+  });
+  actLog("[初始化] 抢占式 Action 服务端就绪，等待 Goal...");
+  actRender();
+
+  /* ---------- Day 28 Executor & CallbackGroup Sandbox ---------- */
+  const exProfiles = {
+    "single": { deadlock: "必死锁", peak: "== 1", jitter: "严重阻塞", lock: "无需锁（全串行）", desc: "SingleThreadedExecutor 只有 1 个线程：任何回调内部同步 wait 都会卡死自己；慢速规划会彻底阻塞高频雷达与取消回调。" },
+    "mt-same": { deadlock: "必死锁", peak: "== 1", jitter: "同组被阻塞", lock: "组内自动串行", desc: "虽然开了 MultiThreadedExecutor，但回调 A 与 B 共用同一个 MutuallyExclusive 组，组锁照样会阻止 B 进入执行，导致自我死锁。" },
+    "mt-split": { deadlock: "无死锁", peak: ">= 2", jitter: "已彻底隔离", lock: "跨组共享需加锁", desc: "推荐默认方案！高频雷达组与慢速任务组各自独立 MutuallyExclusive，组内免锁且高低频互不拖累，跨组数据用 atomic 或 RingBuffer 交接。" },
+    "mt-reent": { deadlock: "无死锁", peak: ">= 2", jitter: "并发度最高", lock: "必须手动 mutex", desc: "Reentrant 组允许同组回调甚至同一回调自身并发重入，彻底避免组锁死锁，但所有共享容器与复合变量必须用 std::lock_guard<std::mutex> 保护。" }
+  };
+  function updateEx() {
+    const p = exProfiles[$("#ex-mode").value];
+    $("#ex-deadlock").textContent = p.deadlock;
+    $("#ex-peak").textContent = p.peak;
+    $("#ex-jitter").textContent = p.jitter;
+    $("#ex-lock").textContent = p.lock;
+    $("#ex-explain").textContent = p.desc;
+  }
+  $("#ex-mode").addEventListener("change", updateEx);
+  $("#ex-run").addEventListener("click", () => {
+    updateEx();
+    notify("已完成回调组配置评估：" + exProfiles[$("#ex-mode").value].deadlock);
+  });
+  updateEx();
+
+  /* ---------- Day 29 RingBuffer Visualizer ---------- */
+  const CAP = 6;
+  const rb = { slots: Array(CAP).fill(null), head: 0, tail: 0, count: 0, drops: 0, moves: 0, nextId: 1, logs: [] };
+  function rbLog(line) {
+    rb.logs.unshift(line);
+    if (rb.logs.length > 8) rb.logs.pop();
+    $("#rb-log").textContent = rb.logs.join("\n");
+  }
+  function rbRender() {
+    const grid = $("#rb-grid");
+    grid.innerHTML = rb.slots.map((item, i) => {
+      const tags = [];
+      if (i === rb.head) tags.push("tou_");
+      if (i === rb.tail) tags.push("wei_");
+      return `<div class="ring-slot ${item ? "filled" : ""}">
+        <div>槽位 ${i}</div>
+        <strong>${item ? "Scan #" + item.id : "空"}</strong>
+        <div class="muted">${item ? item.addr : "nullptr"}</div>
+        <div class="ptr-badge">${tags.join(" / ") || "&nbsp;"}</div>
+      </div>`;
+    }).join("");
+    $("#rb-ptrs").textContent = `${rb.head} / ${rb.tail}`;
+    $("#rb-count").textContent = `${rb.count} / ${CAP}`;
+    $("#rb-drop").textContent = String(rb.drops);
+    $("#rb-moves").textContent = String(rb.moves);
+  }
+  function rbPushOne() {
+    const id = rb.nextId++;
+    const addr = "0x" + (0xA100 + id * 16).toString(16).toUpperCase();
+    let overwrote = false;
+    if (rb.count === CAP) {
+      const old = rb.slots[rb.head];
+      rb.head = (rb.head + 1) % CAP;
+      rb.drops++;
+      overwrote = true;
+      rbLog(`[覆写淘汰] 满队丢弃最老 Scan #${old.id}，std::move 写入 Scan #${id} (${addr})`);
+    } else {
+      rb.count++;
+      rbLog(`[零拷贝写入] std::move 接管 Scan #${id} (${addr}) -> 槽位 ${rb.tail}，源指针已置空`);
+    }
+    rb.slots[rb.tail] = { id, addr };
+    rb.tail = (rb.tail + 1) % CAP;
+    rb.moves++;
+    return overwrote;
+  }
+  $("#rb-push").addEventListener("click", () => { rbPushOne(); rbRender(); });
+  $("#rb-burst").addEventListener("click", () => { for (let i = 0; i < 4; i++) rbPushOne(); rbRender(); });
+  $("#rb-pop-old").addEventListener("click", () => {
+    if (rb.count === 0) { rbLog("[空队] duchu_zuilao() 返回 std::nullopt"); return; }
+    const item = rb.slots[rb.head];
+    rb.slots[rb.head] = null;
+    rb.head = (rb.head + 1) % CAP;
+    rb.count--;
+    rb.moves++;
+    rbLog(`[FIFO 零拷贝出队] 取出 Scan #${item.id}，堆地址仍是 ${item.addr}`);
+    rbRender();
+  });
+  $("#rb-pop-new").addEventListener("click", () => {
+    if (rb.count === 0) { rbLog("[空队] duchu_zuixin_qingkong() 返回 std::nullopt"); return; }
+    const idx = (rb.tail + CAP - 1) % CAP;
+    const item = rb.slots[idx];
+    const skipped = rb.count - 1;
+    rb.drops += skipped;
+    rb.slots = Array(CAP).fill(null);
+    rb.head = 0; rb.tail = 0; rb.count = 0; rb.moves++;
+    rbLog(`[跳旧取新] 直接取出最新 Scan #${item.id} (${item.addr})，丢弃积压旧帧=${skipped}`);
+    rbRender();
+  });
+  $("#rb-clear").addEventListener("click", () => {
+    rb.slots = Array(CAP).fill(null); rb.head = 0; rb.tail = 0; rb.count = 0;
+    rbLog("[清空] 全部槽位已置空释放，历史 diuzhen_shu_ 保留=" + rb.drops);
+    rbRender();
+  });
+  rbLog("[初始化] 固定 6 槽位 RingBuffer<ScanPtr> 就绪");
+  rbRender();
+
+  /* ---------- Day 30 Flashcards & FAQ ---------- */
+  const cards = [
+    ["Day 26", "为什么 Nav2 要用 LifecycleNode 而不是普通 Node？", "拆分资源申请（configure）与执行放行（activate），由 lifecycle_manager 按依赖顺序统一拉开总闸，杜绝定位/地图未就绪时控制器先发车。"],
+    ["Day 26", "CallbackReturn::FAILURE 与 ERROR 的本质区别？", "FAILURE 是可预期软失败，退回前驱状态可重试；ERROR 会跳入 ErrorProcessing 调 on_error() 兜底回收，清理成功回 Unconfigured，失败则锁 Finalized。"],
+    ["Day 26", "LifecyclePublisher 在 Inactive 下 publish() 会怎样？停用时为何还要发零速？", "Inactive 下 publish() 会静默丢弃；但底盘会保速滑行，所以在 on_deactivate() 关闸前必须先补发一帧零速 Twist。"],
+    ["Day 26", "节点进入 Finalized 后还能重新 configure 吗？", "不能。Finalized 是不可逆终结态，状态机会拒绝任何再配置请求，必须重启节点进程或重建实例。"],
+    ["Day 27", "handle_accepted 里为什么不能直接跑 while 循环？", "会堵死执行器线程，导致 handle_cancel 与新抢占 Goal 永远进不来。必须立刻启动工作线程或交给异步状态机毫秒级返回。"],
+    ["Day 27", "handle_cancel 返回 ACCEPT 是否代表目标已取消？", "不是。ACCEPT 只表示愿意尝试取消；必须由执行逻辑检测到 is_canceling() 后先急停刹车再显式调 canceled(result)。"],
+    ["Day 27", "抢占时旧任务退出前为何必须比对序号？", "防止旧线程退出时无条件置 you_renwu=false，误清新任务正在执行的活跃标记。"],
+    ["Day 27", "handle_goal 接单体检至少防哪 4 类脏目标？", "① frame_id 为空或非 map；② x/y 含 NaN/Inf 或越界；③ 四元数非有限或全零退化；④ 节点未处于 Active 态。"],
+    ["Day 28", "回调内同步等另一服务返回为何容易死锁？", "SingleThreadedExecutor 只有 1 个线程必然锁死；MultiThreadedExecutor 下若同处默认 MutuallyExclusive 组也会因组互斥锁死。"],
+    ["Day 28", "为什么不把所有回调都设成 Reentrant？", "Reentrant 放弃了组内自动串行保护，甚至同回调会重入并发，必须全面手加 mutex 极易引入竞态；优先用多个隔离 MutuallyExclusive 组。"],
+    ["Day 28", "MultiThreadedExecutor 线程数是越多越好吗？", "不是。远超 CPU 核数只会增加上下文切换与锁竞争；按关键实时任务 + 耗时任务 + 1 规划并实测压测。"],
+    ["Day 28", "不同 MutuallyExclusive 组之间还需要考虑线程安全吗？", "必须！组互斥只保组内串行，不同组恰恰并发运行，跨组共享数据须用 atomic、mutex 或线程安全 RingBuffer。"],
+    ["Day 29", "std::move 真的搬动堆内存了吗？", "没有。它只把左值转右值引用，让移动构造 O(1) 偷走指针与长度并置空原对象，实现大点云/图像零字节拷贝。"],
+    ["Day 29", "unique_ptr 与 shared_ptr<const T> 如何选型？", "默认独占 unique_ptr（零引用计数开销）；多模块只读扇出同一帧点云时用 std::move 原地升格为 shared_ptr<const T>。"],
+    ["Day 29", "为何用固定容量覆写型 RingBuffer 而不是无限 std::queue？", "防下游卡顿导致 OOM 爆内存，且丢弃过期旧帧比控制环吃到半秒前滞后数据更安全，预分配内存抖动为零。"],
+    ["Day 29", "环形缓冲求最新下标为何要写 (wei_+rongliang_-1)%rongliang_？", "防止无符号 std::size_t 在 wei_==0 时减 1 下溢成超大整数引发越界崩溃。"],
+    ["Day 30", "从零设计迷你 Nav2 必须守住哪 4 条底线？", "① Lifecycle 总闸未激活禁发车；② 单活抢占与取消先刹车；③ 回调组隔离高频雷达与慢任务；④ 有界零拷贝缓冲 + 超时/失联/近障锁存 ESTOP。"],
+    ["Day 30", "为何 ESTOP 锁存后不能障碍一消失就自动开车？", "障碍可能只是偶发漏检或抖动，自动冲出易伤人；必须持续零速直到显式复位接口体检确认雷达新鲜且安全。"],
+    ["Day 30", "为何把雷达新鲜度判定排在障碍距离和到站判定前面？", "盲开最危险！断联或全 NaN 时距离数值完全不可信，必须先验感知健康再判障碍与到站。"],
+    ["Day 30", "迷你 Nav2 接入真机/Gazebo 还需补哪些模块？", "挂接 /scan 订阅到 leida_zu_、挂接 Action Server 到 renwu_zu_、接入 TF2 位姿查询以及全局/局部路径跟踪控制器。"]
+  ];
+  let cardIdx = 0, flipped = false, timerSec = 30, timerHandle = null;
+  const mastered = new Set();
+  function renderCard() {
+    const [tag, q, a] = cards[cardIdx];
+    $("#iv-tag").textContent = tag;
+    $("#iv-idx").textContent = `第 ${cardIdx + 1} / ${cards.length} 题`;
+    $("#iv-q").textContent = q;
+    $("#iv-a").textContent = a;
+    $("#iv-a").hidden = !flipped;
+    $("#iv-hint").hidden = flipped;
+    $("#flashcard").setAttribute("aria-expanded", flipped ? "true" : "false");
+    $("#btn-master").textContent = mastered.has(cardIdx) ? "取消已掌握" : "标记已掌握";
+    $("#iv-progress").textContent = `已掌握 ${mastered.size} / ${cards.length}`;
+    $("#iv-bar").style.width = `${Math.round((mastered.size / cards.length) * 100)}%`;
+  }
+  function flipCard() { flipped = !flipped; renderCard(); }
+  function resetTimer(start = false) {
+    clearInterval(timerHandle); timerHandle = null; timerSec = 30;
+    $("#iv-timer").textContent = "30s";
+    if (start) {
+      timerHandle = setInterval(() => {
+        timerSec--;
+        $("#iv-timer").textContent = timerSec > 0 ? timerSec + "s" : "时间到!";
+        if (timerSec <= 0) { clearInterval(timerHandle); timerHandle = null; notify("30 秒时间到，按 Space 看答法"); }
+      }, 1000);
+    }
+  }
+  $("#flashcard").addEventListener("click", flipCard);
+  $("#flashcard").addEventListener("keydown", (e) => { if (e.key === " " || e.key === "Enter") { e.preventDefault(); flipCard(); } });
+  $("#btn-prev-card").addEventListener("click", () => { cardIdx = (cardIdx - 1 + cards.length) % cards.length; flipped = false; resetTimer(false); renderCard(); });
+  $("#btn-next-card").addEventListener("click", () => { cardIdx = (cardIdx + 1) % cards.length; flipped = false; resetTimer(false); renderCard(); });
+  $("#btn-timer").addEventListener("click", () => resetTimer(true));
+  $("#btn-master").addEventListener("click", () => { mastered.has(cardIdx) ? mastered.delete(cardIdx) : mastered.add(cardIdx); renderCard(); });
+  renderCard();
+
+  const faqRows = [
+    ["Day 26", "停用节点后小车仍在滑行", "未在关闸前发零速指令", "on_deactivate / shutdown / error 前先发零速 Twist"],
+    ["Day 26", "ERROR 后直接进 Finalized", "on_error 返回了 FAILURE", "可恢复清理干净返回 SUCCESS 退回 Unconfigured"],
+    ["Day 27", "Cancel 后任务仍返回 SUCCEEDED", "循环未检查 is_canceling()", "每拍查 is_canceling() 并显式调 canceled()"],
+    ["Day 27", "抢占后新任务标记丢失", "旧线程退出无条件清零", "先比对 dangqian_xuhao==ben_xuhao 再清标记"],
+    ["Day 28", "多线程执行器仍同步等待死锁", "同处默认 MutuallyExclusive 组", "拆成独立组或改为异步回调"],
+    ["Day 28", "切 Reentrant 后偶发崩溃", "无锁并发写共享容器", "标量用 atomic，容器用 lock_guard<mutex>"],
+    ["Day 29", "std::move 后段错误崩溃", "移动后继续读原指针", "移交后禁读源对象，先用 const& 分析再 move"],
+    ["Day 29", "取最新下标越界崩溃", "wei_==0 时无符号减 1 下溢", "改为 (wei_+rongliang_-1)%rongliang_"],
+    ["Day 30", "雷达全 NaN 仍放行开车", "NaN 比较永远为 false", "无有效点或超时 >1.0s 一律锁存 ESTOP"],
+    ["Day 30", "急停后抖动猛冲", "障碍刚移开自动恢复", "保持 ESTOP 零速，经 fuwei_jiting() 体检后解锁"]
+  ];
+  const faqInput = $("#faq-search");
+  function renderFaq(kw = "") {
+    const q = kw.trim().toLowerCase();
+    const matched = faqRows.filter((r) => !q || r.some((c) => c.toLowerCase().includes(q)));
+    $("#faq-body").innerHTML = matched.length
+      ? matched.map((r) => `<tr><td><span class="pill ok">${esc(r[0])}</span></td><td>${esc(r[1])}</td><td>${esc(r[2])}</td><td><code>${esc(r[3])}</code></td></tr>`).join("")
+      : `<tr><td colspan="4" class="muted">没有匹配“${esc(kw)}”的条目，按 Esc 清空搜索。</td></tr>`;
+  }
+  renderFaq();
+  faqInput.addEventListener("input", () => renderFaq(faqInput.value));
+
+  document.addEventListener("keydown", (e) => {
+    const tag = (e.target && e.target.tagName) ? e.target.tagName.toLowerCase() : "";
+    const typing = tag === "input" || tag === "textarea" || tag === "select";
+    if (e.key === "Escape") {
+      if (dlg.open) dlg.close();
+      else if (faqInput.value) { faqInput.value = ""; renderFaq(""); notify("已清空搜索"); }
+      return;
+    }
+    if (typing) return;
+    if (e.key === "1") switchTab("d26");
+    else if (e.key === "2") switchTab("d27");
+    else if (e.key === "3") switchTab("d28");
+    else if (e.key === "4") switchTab("d29");
+    else if (e.key === "5") switchTab("d30");
+    else if (e.key === "/") { e.preventDefault(); switchTab("d30"); faqInput.focus(); }
+    else if (e.key === "t" || e.key === "T") themeBtn.click();
+    else if (e.key === "?") { dlg.open ? dlg.close() : dlg.showModal(); }
+    else if (currentTab === "d30") {
+      if (e.key === "j" || e.key === "J") $("#btn-next-card").click();
+      else if (e.key === "k" || e.key === "K") $("#btn-prev-card").click();
+      else if (e.key === "s" || e.key === "S") resetTimer(true);
+      else if (e.key === " ") { e.preventDefault(); flipCard(); }
+    }
+  });
+})();
+</script>
+</body>
+</html>
