@@ -1,0 +1,1125 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ROS 2 Day 31–35 Nav2 控制与规划核心复习台 · 纯离线单文件版</title>
+<style>
+  :root {
+    --bg: #0f172a;
+    --bg-elev: #162036;
+    --bg-card: #1b2842;
+    --bg-soft: #223252;
+    --text: #e6eef8;
+    --text-muted: #9fb2ca;
+    --border: #2f4368;
+    --accent: #38bdf8;
+    --accent-ink: #082f49;
+    --ok: #34d399;
+    --ok-bg: rgba(52, 211, 153, 0.14);
+    --warn: #fbbf24;
+    --warn-bg: rgba(251, 191, 36, 0.14);
+    --err: #fb7185;
+    --err-bg: rgba(251, 113, 133, 0.14);
+    --focus: #fde047;
+    --shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
+    --radius: 14px;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+    --sans: "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", system-ui, -apple-system, sans-serif;
+  }
+
+  [data-theme="light"] {
+    --bg: #f4f7fb;
+    --bg-elev: #ffffff;
+    --bg-card: #ffffff;
+    --bg-soft: #eaf0f8;
+    --text: #102138;
+    --text-muted: #4b617d;
+    --border: #cbd8e8;
+    --accent: #0284c7;
+    --accent-ink: #ffffff;
+    --ok: #047857;
+    --ok-bg: rgba(4, 120, 87, 0.1);
+    --warn: #b45309;
+    --warn-bg: rgba(180, 83, 9, 0.1);
+    --err: #be123c;
+    --err-bg: rgba(190, 18, 60, 0.1);
+    --focus: #d97706;
+    --shadow: 0 8px 24px rgba(15, 23, 42, 0.08);
+  }
+
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0;
+    min-height: 100dvh;
+    font-family: var(--sans);
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.6;
+    font-size: 15px;
+    transition: background-color 0.2s ease, color 0.2s ease;
+  }
+
+  .skip-link {
+    position: absolute;
+    left: -9999px;
+    top: 8px;
+    z-index: 999;
+    background: var(--accent);
+    color: var(--accent-ink);
+    padding: 8px 14px;
+    border-radius: 8px;
+    font-weight: 700;
+    text-decoration: none;
+  }
+  .skip-link:focus { left: 12px; }
+  :focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+
+  header.topbar {
+    position: sticky;
+    top: 0;
+    z-index: 50;
+    background: var(--bg-elev);
+    border-bottom: 1px solid var(--border);
+    box-shadow: var(--shadow);
+  }
+  .topbar-inner {
+    max-width: 1140px;
+    margin: 0 auto;
+    padding: 12px 18px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+  .brand { display: flex; align-items: center; gap: 10px; }
+  .brand-badge {
+    width: 42px;
+    height: 36px;
+    border-radius: 10px;
+    background: var(--accent);
+    color: var(--accent-ink);
+    display: grid;
+    place-items: center;
+    font-weight: 800;
+    font-size: 12px;
+    flex-shrink: 0;
+  }
+  .brand h1 { margin: 0; font-size: 17px; line-height: 1.25; }
+  .brand p { margin: 0; font-size: 12px; color: var(--text-muted); }
+  .topbar-actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+
+  button, .btn {
+    font: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    padding: 7px 12px;
+    border-radius: 9px;
+    border: 1px solid var(--border);
+    background: var(--bg-soft);
+    color: var(--text);
+    cursor: pointer;
+    transition: transform 0.12s ease, border-color 0.15s ease, background-color 0.15s ease;
+  }
+  button:hover { border-color: var(--accent); }
+  button:active { transform: translateY(1px); }
+  button.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+  button.danger { background: var(--err-bg); color: var(--err); border-color: var(--err); }
+  button.good { background: var(--ok-bg); color: var(--ok); border-color: var(--ok); }
+
+  nav.tabs-wrap {
+    max-width: 1140px;
+    margin: 0 auto;
+    padding: 0 18px 10px;
+    overflow-x: auto;
+    scrollbar-width: thin;
+  }
+  .tablist { display: flex; gap: 8px; min-width: max-content; }
+  .tab-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 8px 14px;
+    border-radius: 999px;
+    background: transparent;
+    color: var(--text-muted);
+    border: 1px solid var(--border);
+    white-space: nowrap;
+  }
+  .tab-btn[aria-selected="true"] {
+    background: var(--accent);
+    color: var(--accent-ink);
+    border-color: var(--accent);
+  }
+  .kbd {
+    font-family: var(--mono);
+    font-size: 11px;
+    padding: 1px 5px;
+    border-radius: 5px;
+    border: 1px solid currentColor;
+    opacity: 0.8;
+  }
+
+  main { max-width: 1140px; margin: 0 auto; padding: 20px 18px 56px; }
+  .panel { display: none; }
+  .panel.active { display: block; animation: fadeIn 0.2s ease; }
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
+
+  .card {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 18px;
+    margin-bottom: 16px;
+    box-shadow: var(--shadow);
+  }
+  .card h2 { margin: 0 0 6px; font-size: 18px; }
+  .card h3 { margin: 14px 0 8px; font-size: 15px; }
+  .muted { color: var(--text-muted); font-size: 13px; }
+
+  .callout {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+    margin-top: 12px;
+  }
+  .callout-box {
+    padding: 12px 14px;
+    border-radius: 12px;
+    border: 1px solid var(--border);
+    background: var(--bg-soft);
+    font-size: 13.5px;
+  }
+  .callout-box.analogy { border-left: 4px solid var(--accent); }
+  .callout-box.pitch { border-left: 4px solid var(--ok); }
+  .callout-box strong.label { display: block; margin-bottom: 4px; font-size: 12.5px; color: var(--accent); }
+  .callout-box.pitch strong.label { color: var(--ok); }
+
+  .btn-row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin: 10px 0; }
+  .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; align-items: start; }
+  .pill {
+    display: inline-block;
+    font-size: 12px;
+    font-weight: 700;
+    padding: 2px 9px;
+    border-radius: 999px;
+    border: 1px solid var(--border);
+  }
+  .pill.ok { color: var(--ok); background: var(--ok-bg); border-color: var(--ok); }
+  .pill.warn { color: var(--warn); background: var(--warn-bg); border-color: var(--warn); }
+  .pill.err { color: var(--err); background: var(--err-bg); border-color: var(--err); }
+
+  .metrics-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+    gap: 10px;
+    margin: 12px 0;
+  }
+  .metric {
+    padding: 10px 12px;
+    border-radius: 10px;
+    background: var(--bg-soft);
+    border: 1px solid var(--border);
+  }
+  .metric span { display: block; font-size: 12px; color: var(--text-muted); }
+  .metric strong { font-family: var(--mono); font-size: 15px; }
+
+  .log-box {
+    font-family: var(--mono);
+    font-size: 12.5px;
+    background: var(--bg-elev);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 10px 12px;
+    max-height: 170px;
+    overflow-y: auto;
+    white-space: pre-wrap;
+    line-height: 1.5;
+  }
+
+  .costmap-grid {
+    display: grid;
+    grid-template-columns: repeat(12, 1fr);
+    gap: 3px;
+    max-width: 440px;
+    margin: 10px 0;
+    user-select: none;
+  }
+  .cm-cell {
+    aspect-ratio: 1 / 1;
+    border-radius: 5px;
+    border: 1px solid rgba(148, 163, 184, 0.25);
+    display: grid;
+    place-items: center;
+    font-family: var(--mono);
+    font-size: 10px;
+    cursor: pointer;
+    color: #f8fafc;
+    font-weight: 700;
+  }
+  .cm-cell.free { background: #1e293b; color: #94a3b8; }
+  [data-theme="light"] .cm-cell.free { background: #e2e8f0; color: #475569; }
+  .cm-cell.static-wall { background: #0f172a; border: 2px solid #f43f5e; color: #fda4af; }
+  .cm-cell.dyn-obs { background: #e11d48; color: #fff; }
+
+  .slider-row { display: flex; flex-direction: column; gap: 3px; margin: 10px 0; }
+  .slider-row label { display: flex; justify-content: space-between; font-size: 13px; }
+  input[type="range"] { width: 100%; accent-color: var(--accent); }
+  select, input[type="text"] {
+    font: inherit;
+    font-size: 13px;
+    padding: 7px 10px;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    background: var(--bg-elev);
+    color: var(--text);
+  }
+  input[type="text"] { width: 100%; max-width: 360px; }
+
+  .svg-stage {
+    width: 100%;
+    max-width: 460px;
+    height: auto;
+    border-radius: 12px;
+    border: 1px solid var(--border);
+    background: var(--bg-elev);
+    display: block;
+  }
+
+  .bt-tree { display: flex; flex-direction: column; gap: 10px; margin: 12px 0; }
+  .bt-row { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
+  .bt-node {
+    min-width: 135px;
+    padding: 10px 12px;
+    border-radius: 12px;
+    border: 1.5px solid var(--border);
+    background: var(--bg-soft);
+    text-align: center;
+    font-size: 13px;
+    font-weight: 700;
+  }
+  .bt-node small { display: block; font-weight: 400; font-size: 11px; color: var(--text-muted); font-family: var(--mono); }
+  .bt-node.st-SUCCESS { border-color: var(--ok); background: var(--ok-bg); color: var(--ok); }
+  .bt-node.st-RUNNING { border-color: var(--warn); background: var(--warn-bg); color: var(--warn); }
+  .bt-node.st-FAILURE { border-color: var(--err); background: var(--err-bg); color: var(--err); }
+
+  .progress-wrap {
+    height: 12px;
+    background: var(--bg-soft);
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    overflow: hidden;
+    margin: 10px 0;
+  }
+  .progress-bar { height: 100%; width: 0%; background: var(--accent); transition: width 0.2s ease; }
+
+  .flashcard {
+    border: 1.5px solid var(--border);
+    border-radius: 14px;
+    padding: 20px;
+    background: var(--bg-soft);
+    cursor: pointer;
+    min-height: 155px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 10px;
+  }
+  .flashcard:hover { border-color: var(--accent); }
+  .fc-q { font-size: 16.5px; font-weight: 700; }
+  .fc-a { padding: 11px 13px; border-radius: 10px; background: var(--bg-card); border-left: 4px solid var(--ok); font-size: 14px; }
+
+  table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 13px; }
+  th, td { text-align: left; padding: 9px 10px; border-bottom: 1px solid var(--border); vertical-align: top; }
+  th { color: var(--text-muted); font-weight: 700; background: var(--bg-soft); }
+  code { font-family: var(--mono); background: var(--bg-soft); padding: 1px 5px; border-radius: 5px; font-size: 12.5px; }
+
+  dialog {
+    background: var(--bg-card);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 20px;
+    max-width: 440px;
+    width: 92%;
+    box-shadow: var(--shadow);
+  }
+  dialog::backdrop { background: rgba(0, 0, 0, 0.55); }
+
+  .sr-live {
+    position: fixed;
+    bottom: 14px;
+    right: 14px;
+    max-width: 320px;
+    background: var(--bg-elev);
+    border: 1px solid var(--accent);
+    border-radius: 10px;
+    padding: 8px 12px;
+    font-size: 12.5px;
+    box-shadow: var(--shadow);
+    z-index: 60;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.2s ease;
+  }
+  .sr-live.show { opacity: 1; }
+
+  @media (max-width: 780px) {
+    .two-col, .callout { grid-template-columns: 1fr; }
+    .topbar-inner { padding: 10px 14px; }
+    main { padding: 14px 12px 48px; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+</style>
+</head>
+<body>
+<a class="skip-link" href="#main-content">跳到主要内容</a>
+
+<header class="topbar">
+  <div class="topbar-inner">
+    <div class="brand">
+      <div class="brand-badge">D31-35</div>
+      <div>
+        <h1>ROS 2 Day 31–35 Nav2 控制与规划核心复习台</h1>
+        <p>纯静态 · 零外链 · 离线可跑 · 5 大算法互动实验 + 小白类比 + 20 张 30 秒面试闪卡</p>
+      </div>
+    </div>
+    <div class="topbar-actions">
+      <button id="btn-theme" type="button" aria-label="切换深浅色主题">浅色模式 <span class="kbd">T</span></button>
+      <button id="btn-help" type="button" aria-label="查看快捷键帮助">快捷键 <span class="kbd">?</span></button>
+    </div>
+  </div>
+  <nav class="tabs-wrap" aria-label="学习模块切换">
+    <div class="tablist" role="tablist">
+      <button class="tab-btn" role="tab" id="tab-d31" data-panel="d31" aria-selected="true" aria-controls="panel-d31">Day 31 Costmap 膨胀 <span class="kbd">1</span></button>
+      <button class="tab-btn" role="tab" id="tab-d32" data-panel="d32" aria-selected="false" aria-controls="panel-d32">Day 32 RPP 控制器 <span class="kbd">2</span></button>
+      <button class="tab-btn" role="tab" id="tab-d33" data-panel="d33" aria-selected="false" aria-controls="panel-d33">Day 33 SE(2) 与 TF 链 <span class="kbd">3</span></button>
+      <button class="tab-btn" role="tab" id="tab-d34" data-panel="d34" aria-selected="false" aria-controls="panel-d34">Day 34 行为树恢复 <span class="kbd">4</span></button>
+      <button class="tab-btn" role="tab" id="tab-d35" data-panel="d35" aria-selected="false" aria-controls="panel-d35">Day 35 闭环与闪卡 <span class="kbd">5</span></button>
+    </div>
+  </nav>
+</header>
+
+<main id="main-content">
+  <!-- Day 31 -->
+  <section class="panel active" id="panel-d31" role="tabpanel" aria-labelledby="tab-d31">
+    <div class="card">
+      <h2>Day 31：分层 2D Costmap（Static + Obstacle + Exponential Inflation）</h2>
+      <p class="muted">点击下面 12×12 栅格摆放或移除障碍，拖动膨胀半径和衰减系数，实时感受 <code>0</code> 空闲 → <code>1..252</code> 指数缓冲 → <code>253</code> 内切 → <code>254</code> 致命障碍。点“ClearCostmap 清理动态层”观察静态墙绝对不会被误删！</p>
+      <div class="two-col">
+        <div>
+          <div class="btn-row">
+            <button class="primary" type="button" id="cm-mode-dyn">点击模式：动态障碍</button>
+            <button type="button" id="cm-mode-static">点击模式：静态墙</button>
+            <button class="good" type="button" id="cm-clear-dyn">ClearCostmap 清理动态层</button>
+            <button type="button" id="cm-reset">恢复示例地图</button>
+          </div>
+          <div class="costmap-grid" id="cm-grid" aria-label="12x12 分层代价地图交互网格"></div>
+        </div>
+        <div>
+          <div class="slider-row">
+            <label for="cm-inf"><span>膨胀半径 inflation_radius</span><strong id="cm-inf-val">0.80 m</strong></label>
+            <input type="range" id="cm-inf" min="0.25" max="1.20" step="0.05" value="0.80">
+          </div>
+          <div class="slider-row">
+            <label for="cm-k"><span>衰减系数 cost_scaling_factor</span><strong id="cm-k-val">3.5</strong></label>
+            <input type="range" id="cm-k" min="1.0" max="8.0" step="0.5" value="3.5">
+          </div>
+          <div class="metrics-grid">
+            <div class="metric"><span>静态墙格数</span><strong id="cm-cnt-static">0</strong></div>
+            <div class="metric"><span>动态障碍格数</span><strong id="cm-cnt-dyn">0</strong></div>
+            <div class="metric"><span>膨胀缓冲格数</span><strong id="cm-cnt-inf">0</strong></div>
+            <div class="metric"><span>越界查询保护</span><strong>255 (未知拒行)</strong></div>
+          </div>
+          <div class="log-box" aria-live="polite" id="cm-info">色标说明：深红=254 致命障碍，红框黑底=静态墙（ClearCostmap 不会清掉），橙黄=253 内切禁入，蓝青渐变=1~252 指数膨胀缓冲。</div>
+        </div>
+      </div>
+      <div class="callout">
+        <div class="callout-box analogy">
+          <strong class="label">小白秒懂类比 · "给墙裹一层洋葱防撞气垫"</strong>
+          静态层是房子里焊死的承重墙，障碍层是临时走过来的人和纸箱。膨胀层就像在每个障碍物外面按指数公式裹一层层洋葱气垫——离障碍越近气垫越烫手（代价越高），这样规划器宁可走宽阔过道中线，也不会擦着墙皮开。
+        </div>
+        <div class="callout-box pitch">
+          <strong class="label">面试 30 秒复述</strong>
+          我按 Nav2 语义把 Costmap 拆成 Static、Obstacle 和 Exponential Inflation 三层：两层独立存放避免 ClearCostmap 误删建筑墙体；合成时用多源最小堆按精确欧氏距离做指数膨胀，严格隔离 1–252 缓冲、253 内切、254 致命、255 未知，同时在 <code>world_to_map</code> 前做 NaN/Inf 和 double 边界校验防 int 强转 UB。
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Day 32 -->
+  <section class="panel" id="panel-d32" role="tabpanel" aria-labelledby="tab-d32">
+    <div class="card">
+      <h2>Day 32：Regulated Pure Pursuit（RPP）路径跟踪控制器</h2>
+      <p class="muted">拖动速度、航向偏差、路径曲率、剩余距离与障碍距离，观察控制器如何在“正常跟踪 / 原地旋转 / 曲率降速 / 接近减速 / 避障降速”间丝滑切换。</p>
+      <div class="two-col">
+        <div>
+          <div class="slider-row">
+            <label for="rpp-v"><span>当前线速度 current_vel</span><strong id="rpp-v-val">0.40 m/s</strong></label>
+            <input type="range" id="rpp-v" min="0.0" max="1.0" step="0.05" value="0.40">
+          </div>
+          <div class="slider-row">
+            <label for="rpp-ang"><span>航向偏差 angle_to_target</span><strong id="rpp-ang-val">15°</strong></label>
+            <input type="range" id="rpp-ang" min="-120" max="120" step="5" value="15">
+          </div>
+          <div class="slider-row">
+            <label for="rpp-curv"><span>路径曲率 |κ| (1/m)</span><strong id="rpp-curv-val">0.40</strong></label>
+            <input type="range" id="rpp-curv" min="0.0" max="3.0" step="0.1" value="0.40">
+          </div>
+          <div class="slider-row">
+            <label for="rpp-rem"><span>距目标剩余距离 remaining</span><strong id="rpp-rem-val">2.00 m</strong></label>
+            <input type="range" id="rpp-rem" min="0.05" max="3.0" step="0.05" value="2.00">
+          </div>
+          <div class="slider-row">
+            <label for="rpp-obs"><span>前方障碍净空 obstacle_dist</span><strong id="rpp-obs-val">1.00 m</strong></label>
+            <input type="range" id="rpp-obs" min="0.10" max="1.50" step="0.05" value="1.00">
+          </div>
+        </div>
+        <div>
+          <svg class="svg-stage" id="rpp-svg" viewBox="0 0 360 220" aria-label="RPP 前视圆与转弯示意图">
+            <line x1="20" y1="185" x2="340" y2="185" stroke="#334155" stroke-dasharray="4 4"/>
+            <circle id="rpp-circle" cx="100" cy="140" r="60" fill="rgba(56,189,248,0.10)" stroke="#38bdf8" stroke-width="1.5" stroke-dasharray="5 4"/>
+            <path id="rpp-arc" d="M 100 140 Q 150 140 160 110" fill="none" stroke="#34d399" stroke-width="3"/>
+            <circle id="rpp-target" cx="160" cy="110" r="6" fill="#fbbf24"/>
+            <polygon points="88,130 116,140 88,150" fill="#38bdf8"/>
+            <text id="rpp-svg-label" x="14" y="24" fill="#e6eef8" font-size="13" font-family="ui-monospace,monospace">mode: tracking</text>
+          </svg>
+          <div class="metrics-grid">
+            <div class="metric"><span>自适应前视距离 L</span><strong id="rpp-out-ld">0.60 m</strong></div>
+            <div class="metric"><span>输出线速度 linear_x</span><strong id="rpp-out-v">0.55 m/s</strong></div>
+            <div class="metric"><span>输出角速度 angular_z</span><strong id="rpp-out-w">0.22 rad/s</strong></div>
+            <div class="metric"><span>当前调控状态</span><strong id="rpp-out-mode">正常跟踪</strong></div>
+          </div>
+        </div>
+      </div>
+      <div class="callout">
+        <div class="callout-box analogy">
+          <strong class="label">小白秒懂类比 · "像老司机追着车前一根会伸缩的胡萝卜"</strong>
+          开得快时胡萝卜挂远一点（增大前视距离，车身不蛇形）；开得慢时挂近一点（贴合弯道）。前面急转弯或快进车库时主动松油门降速，方向歪太大（≥45°）干脆先原地掉头，绝不甩尾蹭墙。
+        </div>
+        <div class="callout-box pitch">
+          <strong class="label">面试 30 秒复述</strong>
+          RPP 是纯跟踪的工程升级版：先按当前车速缩放并钳位前视距离 <code>L</code>，用线段-圆求交把前视点转到车体系算曲率 <code>κ=2y/L²</code>；再叠加四层调控——航向偏差超阈值原地旋转、急弯按转弯半径线性降速、接近目标平滑减速、近障按净空限速，全链路对空路径和 NaN 兜底发零速。
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Day 33 -->
+  <section class="panel" id="panel-d33" role="tabpanel" aria-labelledby="tab-d33">
+    <div class="card">
+      <h2>Day 33：SE(2) 坐标系变换链与里程计积分器</h2>
+      <p class="muted">实时调整 <code>odom → base_link</code> 位姿和雷达外参 <code>base_link → laser</code>，把激光点换算回里程计系，并点击“积分步进”查看协方差如何随里程持续变大。</p>
+      <div class="two-col">
+        <div>
+          <div class="slider-row">
+            <label for="tf-x"><span>base_link x (m)</span><strong id="tf-x-val">2.00 m</strong></label>
+            <input type="range" id="tf-x" min="-3" max="5" step="0.1" value="2.0">
+          </div>
+          <div class="slider-row">
+            <label for="tf-y"><span>base_link y (m)</span><strong id="tf-y-val">1.00 m</strong></label>
+            <input type="range" id="tf-y" min="-3" max="5" step="0.1" value="1.0">
+          </div>
+          <div class="slider-row">
+            <label for="tf-yaw"><span>base_link yaw (°)</span><strong id="tf-yaw-val">90°</strong></label>
+            <input type="range" id="tf-yaw" min="-180" max="180" step="5" value="90">
+          </div>
+          <div class="slider-row">
+            <label for="tf-lx"><span>雷达安装前偏 base→laser dx</span><strong id="tf-lx-val">0.20 m</strong></label>
+            <input type="range" id="tf-lx" min="0.0" max="0.8" step="0.05" value="0.20">
+          </div>
+          <div class="btn-row">
+            <button class="primary" type="button" id="odom-step-btn">里程计向前积分 10 拍</button>
+            <button class="good" type="button" id="odom-turn-btn">边走边转积分 10 拍</button>
+            <button type="button" id="odom-reset-btn">重置积分器</button>
+          </div>
+        </div>
+        <div>
+          <div class="metrics-grid">
+            <div class="metric"><span>odom → laser</span><strong id="tf-out-ol">(2.00, 1.20, 90°)</strong></div>
+            <div class="metric"><span>雷达点 (1,0) 在 odom</span><strong id="tf-out-pt">(2.00, 2.20)</strong></div>
+            <div class="metric"><span>积分累计距离</span><strong id="odom-out-dist">0.00 m</strong></div>
+            <div class="metric"><span>σ_x² / σ_yaw²</span><strong id="odom-out-cov">0.000 / 0.000</strong></div>
+          </div>
+          <div class="log-box" id="tf-log" aria-live="polite">假设激光雷达在自己坐标系下测到正前方 1.0m 有一面墙，链式变换 T(odom→laser) = T(odom→base) × T(base→laser) 会把墙精确投回 odom 全局系。</div>
+        </div>
+      </div>
+      <div class="callout">
+        <div class="callout-box analogy">
+          <strong class="label">小白秒懂类比 · "叠罗汉传话 + 闭眼走路画越来越大的误差圈"</strong>
+          激光雷达只知道“墙在我鼻子前 1 米”，它得先问底盘“你离起点多远”，合起来才算出墙在全局哪儿；而里程计就像闭着眼睛数步子，每走一步不仅记新位置，还要画一个越来越大的“可能歪了多大”的误差圈（协方差）。
+        </div>
+        <div class="callout-box pitch">
+          <strong class="label">面试 30 秒复述</strong>
+          SE(2) 模块包含三部分：带防自环、防成环、LCA 公共祖先查询的变换链，支持正反向查 <code>odom→base_link→laser</code>；基于 <code>std::remainder</code> 的角度归一化保证 <code>[-π, π]</code>；中点积分里程计同步做一阶雅可比 <code>P'=FPFᵀ+GQGᵀ</code> 传播并显式对称化矩阵，杜绝浮点漂移和负方差问题。
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Day 34 -->
+  <section class="panel" id="panel-d34" role="tabpanel" aria-labelledby="tab-d34">
+    <div class="card">
+      <h2>Day 34：Nav2 风格 Behavior Tree 行为树与恢复机制</h2>
+      <p class="muted">点击“注入卡死”并逐拍 Tick 树节点，亲眼看到 <code>Fallback</code> 从正常导航切到 <code>Sequence(ClearCostmap → BackUp → Spin)</code>。也可勾选“后方有障碍”看安全门控如何立即中止倒车！</p>
+      <div class="btn-row">
+        <button class="danger" type="button" id="bt-stuck">注入卡死 stuck_detected=true</button>
+        <button class="primary" type="button" id="bt-tick">推进 1 拍 Tick</button>
+        <button class="good" type="button" id="bt-auto">跑完本轮恢复</button>
+        <label style="font-size:13px;"><input type="checkbox" id="bt-block-back"> 后方有障碍（禁倒车）</label>
+        <button type="button" id="bt-reset">重置行为树</button>
+      </div>
+      <div class="bt-tree">
+        <div class="bt-row"><div class="bt-node" id="bt-root">Fallback: Nav2Root<small id="bt-root-st">IDLE</small></div></div>
+        <div class="bt-row">
+          <div class="bt-node" id="bt-nav">Condition: NotStuck<small id="bt-nav-st">IDLE</small></div>
+          <div class="bt-node" id="bt-rec">Sequence: Recovery<small id="bt-rec-st">IDLE</small></div>
+        </div>
+        <div class="bt-row">
+          <div class="bt-node" id="bt-clr">ClearCostmap<small id="bt-clr-st">IDLE</small></div>
+          <div class="bt-node" id="bt-bak">BackUp (3 拍)<small id="bt-bak-st">IDLE</small></div>
+          <div class="bt-node" id="bt-spn">Spin (3 拍)<small id="bt-spn-st">IDLE</small></div>
+        </div>
+      </div>
+      <div class="metrics-grid">
+        <div class="metric"><span>ClearCostmap 次数</span><strong id="bt-cnt-clr">0</strong></div>
+        <div class="metric"><span>BackUp 完成次数</span><strong id="bt-cnt-bak">0</strong></div>
+        <div class="metric"><span>Spin 完成次数</span><strong id="bt-cnt-spn">0</strong></div>
+        <div class="metric"><span>当前树根输出</span><strong id="bt-root-out">IDLE</strong></div>
+      </div>
+      <div class="log-box" id="bt-log" aria-live="polite"></div>
+      <div class="callout">
+        <div class="callout-box analogy">
+          <strong class="label">小白秒懂类比 · "遇到死胡同就按应急手册逐条自救"</strong>
+          行为树把一大坨 <code>if/else</code> 拆成乐高积木：<code>Fallback</code> 是“实在走不通就换备选”；<code>Sequence</code> 是“按先擦玻璃、再倒半步、再转头看路的顺序一步步来”。每拍只推进一步返回 <code>RUNNING</code>，随时能被急停或新目标打断。
+        </div>
+        <div class="callout-box pitch">
+          <strong class="label">面试 30 秒复述</strong>
+          我手写了零依赖 Nav2 风格 BT 引擎：支持记忆下标的 Sequence / Fallback、每拍重检前提并重置下游的 ReactiveSequence、防死循环非阻塞的 Retry 和 Inverter；配套 ClearCostmap（仅清动态层保静态墙）、BackUp（后方障碍门控）和 Spin（步数超时封顶）三大恢复节点，回调全用普通函数指针便于审查与单元测试。
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Day 35 -->
+  <section class="panel" id="panel-d35" role="tabpanel" aria-labelledby="tab-d35">
+    <div class="card">
+      <h2>Day 35：闭环导航集成回放（Costmap + RPP + SE(2) + BT 恢复）</h2>
+      <div class="two-col">
+        <div>
+          <div class="btn-row">
+            <button class="primary" type="button" id="sim-mode-phantom">场景 A：幽灵障碍清理直达</button>
+            <button type="button" id="sim-mode-detour">场景 B：真实障碍重规划绕行</button>
+          </div>
+          <div class="btn-row">
+            <button class="good" type="button" id="sim-play">播放 / 暂停</button>
+            <button type="button" id="sim-step">单步 +1</button>
+            <button type="button" id="sim-reset">回到起点</button>
+          </div>
+          <div class="metrics-grid">
+            <div class="metric"><span>当前状态</span><strong id="sim-state">就绪</strong></div>
+            <div class="metric"><span>仿真阶段</span><strong id="sim-phase">起点待发</strong></div>
+            <div class="metric"><span>恢复动作</span><strong id="sim-rec">未触发</strong></div>
+            <div class="metric"><span>最终结果</span><strong id="sim-res">目标可达 · 零碰撞</strong></div>
+          </div>
+        </div>
+        <svg class="svg-stage" id="sim-svg" viewBox="0 0 400 200" aria-label="闭环导航与绕障回放示意图">
+          <rect x="8" y="8" width="384" height="184" rx="8" fill="none" stroke="#334155" stroke-width="2"/>
+          <circle cx="52" cy="100" r="8" fill="#34d399"/>
+          <text x="40" y="126" fill="#9fb2ca" font-size="11">起点</text>
+          <circle cx="344" cy="100" r="9" fill="#38bdf8"/>
+          <text x="332" y="126" fill="#9fb2ca" font-size="11">目标</text>
+          <rect id="sim-obs" x="176" y="80" width="28" height="40" rx="4" fill="#e11d48" opacity="0.2"/>
+          <polyline id="sim-path" fill="none" stroke="#38bdf8" stroke-width="2.5" stroke-dasharray="6 4" points="52,100 344,100"/>
+          <circle id="sim-bot" cx="52" cy="100" r="9" fill="#fbbf24" stroke="#fff" stroke-width="2"/>
+          <text id="sim-caption" x="18" y="28" fill="#e6eef8" font-size="12" font-family="ui-monospace,monospace">场景 A：幽灵噪点 → ClearCostmap → 直行到站</text>
+        </svg>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Day 31–35 面试高频闪卡（20 题 · 30 秒倒计时）</h2>
+      <div class="btn-row" style="justify-content:space-between;">
+        <div><span class="pill ok" id="iv-tag">Day 31</span> <span class="muted" id="iv-idx">第 1 / 20 题</span></div>
+        <div><strong id="iv-timer" style="font-family:var(--mono);">30s</strong> <span class="muted" id="iv-progress">已掌握 0 / 20</span></div>
+      </div>
+      <div class="progress-wrap"><div class="progress-bar" id="iv-bar"></div></div>
+      <div class="flashcard" id="flashcard" role="button" tabindex="0" aria-expanded="false">
+        <div class="fc-q" id="iv-q"></div>
+        <div class="fc-a" id="iv-a" hidden></div>
+        <div class="muted" id="iv-hint">点击卡片或按 Space 查看 30 秒参考复述</div>
+      </div>
+      <div class="btn-row">
+        <button type="button" id="btn-prev-card">上一题 <span class="kbd">K</span></button>
+        <button class="primary" type="button" id="btn-next-card">下一题 <span class="kbd">J</span></button>
+        <button type="button" id="btn-timer">开始 30s 计时 <span class="kbd">S</span></button>
+        <button class="good" type="button" id="btn-master">标记已掌握</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Day 31–35 高频报错与面试深水坑速查</h2>
+      <div class="field" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+        <label for="faq-search">关键词检索：</label>
+        <input id="faq-search" type="text" placeholder="输入 253 / 膨胀 / 曲率 / 协方差 / Retry / 静态墙...">
+      </div>
+      <table>
+        <thead>
+          <tr><th>模块</th><th>常见症状 / 深水坑</th><th>根因</th><th>修复方案</th></tr>
+        </thead>
+        <tbody id="faq-body"></tbody>
+      </table>
+    </div>
+  </section>
+</main>
+
+<dialog id="help-dlg" aria-labelledby="help-title">
+  <h2 id="help-title" style="margin-top:0;">快捷键说明</h2>
+  <ul class="muted" style="line-height:1.9;padding-left:18px;">
+    <li><code>1</code> – <code>5</code>：切换 Day 31–35 五个核心互动模块</li>
+    <li><code>/</code>：直达 Day 35 排错速查并聚焦搜索框</li>
+    <li><code>J</code> / <code>K</code>：闪卡下一题 / 上一题</li>
+    <li><code>Space</code>：翻转闪卡查看 30 秒答法</li>
+    <li><code>S</code>：启动 / 重置 30 秒倒计时</li>
+    <li><code>T</code>：切换深色护眼 / 浅色高对比主题</li>
+    <li><code>Esc</code>：关闭弹窗或清空搜索词</li>
+  </ul>
+  <button type="button" class="primary" id="btn-close-help">知道了</button>
+</dialog>
+
+<div class="sr-live" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+(() => {
+  const $ = (s) => document.querySelector(s);
+  const $$ = (s) => Array.from(document.querySelectorAll(s));
+  const esc = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+
+  let toastTimer = null;
+  function notify(msg) {
+    const el = $("#toast");
+    el.textContent = msg;
+    el.classList.add("show");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => el.classList.remove("show"), 2500);
+  }
+
+  let currentTab = "d31";
+  function switchTab(id) {
+    currentTab = id;
+    $$(".tab-btn").forEach((b) => b.setAttribute("aria-selected", b.dataset.panel === id ? "true" : "false"));
+    $$(".panel").forEach((p) => p.classList.toggle("active", p.id === "panel-" + id));
+  }
+  $$(".tab-btn").forEach((b) => b.addEventListener("click", () => switchTab(b.dataset.panel)));
+
+  const themeBtn = $("#btn-theme");
+  themeBtn.addEventListener("click", () => {
+    const root = document.documentElement;
+    const next = root.getAttribute("data-theme") === "dark" ? "light" : "dark";
+    root.setAttribute("data-theme", next);
+    themeBtn.innerHTML = (next === "dark" ? "浅色模式" : "深色模式") + ' <span class="kbd">T</span>';
+  });
+  const dlg = $("#help-dlg");
+  $("#btn-help").addEventListener("click", () => dlg.showModal());
+  $("#btn-close-help").addEventListener("click", () => dlg.close());
+
+  /* ---------- Day 31 Costmap Lab ---------- */
+  const CM_N = 12, CM_RES = 0.2, CM_INS = 0.22;
+  let cmMode = "dyn";
+  let cmStatic = new Set(["1,1","1,2","1,3","2,1"]);
+  let cmDyn = new Set(["6,5","6,6","7,5"]);
+
+  function cmCostColor(c) {
+    if (c === 254) return "#e11d48";
+    if (c === 253) return "#f59e0b";
+    if (c === 0) return "";
+    const ratio = c / 252;
+    const r = Math.round(30 + ratio * 195);
+    const g = Math.round(110 + (1 - ratio) * 90);
+    const b = Math.round(210 - ratio * 140);
+    return `rgb(${r},${g},${b})`;
+  }
+  function renderCostmap() {
+    const infR = parseFloat($("#cm-inf").value);
+    const k = parseFloat($("#cm-k").value);
+    $("#cm-inf-val").textContent = infR.toFixed(2) + " m";
+    $("#cm-k-val").textContent = k.toFixed(1);
+    const lethals = [];
+    for (const key of cmStatic) { const [x,y] = key.split(",").map(Number); lethals.push([x,y]); }
+    for (const key of cmDyn) { const [x,y] = key.split(",").map(Number); lethals.push([x,y]); }
+    const grid = $("#cm-grid");
+    let infCount = 0;
+    const html = [];
+    for (let y = 0; y < CM_N; y++) {
+      for (let x = 0; x < CM_N; x++) {
+        const key = `${x},${y}`;
+        const isSt = cmStatic.has(key);
+        const isDy = cmDyn.has(key);
+        let cost = 0;
+        if (isSt || isDy) {
+          cost = 254;
+        } else {
+          let best = 1e9;
+          for (const [lx, ly] of lethals) {
+            const d = Math.hypot(x - lx, y - ly) * CM_RES;
+            if (d < best) best = d;
+          }
+          if (best <= CM_INS) cost = 253;
+          else if (best <= infR) cost = Math.max(0, Math.min(252, Math.round(252 * Math.exp(-k * (best - CM_INS)))));
+        }
+        if (cost > 0 && cost < 254) infCount++;
+        const cls = isSt ? "cm-cell static-wall" : isDy ? "cm-cell dyn-obs" : cost === 0 ? "cm-cell free" : "cm-cell";
+        const bg = (!isSt && !isDy && cost > 0) ? `style="background:${cmCostColor(cost)}"` : "";
+        html.push(`<button type="button" class="${cls}" ${bg} data-xy="${key}" aria-label="格子 ${x},${y} 代价 ${cost}">${isSt ? "墙" : cost === 0 ? "" : cost}</button>`);
+      }
+    }
+    grid.innerHTML = html.join("");
+    grid.querySelectorAll("button").forEach((b) => {
+      b.addEventListener("click", () => {
+        const key = b.dataset.xy;
+        if (cmMode === "static") {
+          cmStatic.has(key) ? cmStatic.delete(key) : cmStatic.add(key);
+          cmDyn.delete(key);
+        } else {
+          if (cmStatic.has(key)) { notify("静态墙请切到静态墙模式修改"); return; }
+          cmDyn.has(key) ? cmDyn.delete(key) : cmDyn.add(key);
+        }
+        renderCostmap();
+      });
+    });
+    $("#cm-cnt-static").textContent = String(cmStatic.size);
+    $("#cm-cnt-dyn").textContent = String(cmDyn.size);
+    $("#cm-cnt-inf").textContent = String(infCount);
+  }
+  $("#cm-mode-dyn").addEventListener("click", () => { cmMode = "dyn"; $("#cm-mode-dyn").classList.add("primary"); $("#cm-mode-static").classList.remove("primary"); });
+  $("#cm-mode-static").addEventListener("click", () => { cmMode = "static"; $("#cm-mode-static").classList.add("primary"); $("#cm-mode-dyn").classList.remove("primary"); });
+  $("#cm-clear-dyn").addEventListener("click", () => { const n = cmDyn.size; cmDyn.clear(); renderCostmap(); $("#cm-info").textContent = `ClearCostmap 已清除 ${n} 个动态障碍格，静态墙 ${cmStatic.size} 格完好无损！`; });
+  $("#cm-reset").addEventListener("click", () => { cmStatic = new Set(["1,1","1,2","1,3","2,1"]); cmDyn = new Set(["6,5","6,6","7,5"]); renderCostmap(); });
+  $("#cm-inf").addEventListener("input", renderCostmap);
+  $("#cm-k").addEventListener("input", renderCostmap);
+  renderCostmap();
+
+  /* ---------- Day 32 RPP Lab ---------- */
+  function renderRpp() {
+    const vCur = parseFloat($("#rpp-v").value);
+    const angDeg = parseFloat($("#rpp-ang").value);
+    const curv = parseFloat($("#rpp-curv").value);
+    const rem = parseFloat($("#rpp-rem").value);
+    const obs = parseFloat($("#rpp-obs").value);
+    $("#rpp-v-val").textContent = vCur.toFixed(2) + " m/s";
+    $("#rpp-ang-val").textContent = angDeg + "°";
+    $("#rpp-curv-val").textContent = curv.toFixed(2);
+    $("#rpp-rem-val").textContent = rem.toFixed(2) + " m";
+    $("#rpp-obs-val").textContent = obs.toFixed(2) + " m";
+
+    const ld = Math.max(0.35, Math.min(1.2, Math.abs(vCur) * 1.5));
+    let vOut = 0.55, wOut = 0, mode = "正常跟踪";
+    const angRad = angDeg * Math.PI / 180;
+    if (rem <= 0.12) {
+      vOut = 0; wOut = 0; mode = "到站停稳";
+    } else if (Math.abs(angDeg) >= 45) {
+      vOut = 0; wOut = (angRad >= 0 ? 1 : -1) * Math.min(0.8, Math.max(0.2, 1.8 * Math.abs(angRad)));
+      mode = "原地旋转对齐";
+    } else {
+      const sign = angRad >= 0 ? 1 : -1;
+      const k = Math.max(curv, Math.abs(2 * Math.sin(angRad) / ld)) * sign;
+      if (Math.abs(k) > 1e-5) {
+        const radius = 1 / Math.abs(k);
+        if (radius < 0.9) {
+          vOut = Math.min(vOut, Math.max(0.10, 0.55 * (radius / 0.9)));
+          mode = "曲率急弯降速";
+        }
+      }
+      if (rem < 0.8) {
+        const vApp = Math.max(0.05, 0.55 * (rem / 0.8));
+        if (vApp < vOut) { vOut = vApp; mode = "接近目标减速"; }
+      }
+      if (obs < 0.6) {
+        const vObs = Math.max(0.05, 0.55 * (obs / 0.6));
+        if (vObs < vOut) { vOut = vObs; mode = "近障代价限速"; }
+      }
+      wOut = Math.max(-1.2, Math.min(1.2, vOut * k));
+    }
+    $("#rpp-out-ld").textContent = ld.toFixed(2) + " m";
+    $("#rpp-out-v").textContent = vOut.toFixed(2) + " m/s";
+    $("#rpp-out-w").textContent = wOut.toFixed(2) + " rad/s";
+    $("#rpp-out-mode").textContent = mode;
+
+    const rPx = 45 + ld * 65;
+    const tx = 100 + rPx * Math.cos(angRad * 0.7);
+    const ty = 140 - rPx * Math.sin(angRad * 0.7);
+    $("#rpp-circle").setAttribute("r", rPx.toFixed(1));
+    $("#rpp-target").setAttribute("cx", tx.toFixed(1));
+    $("#rpp-target").setAttribute("cy", ty.toFixed(1));
+    $("#rpp-arc").setAttribute("d", `M 100 140 Q ${(100 + tx) / 2 + 12} 140 ${tx.toFixed(1)} ${ty.toFixed(1)}`);
+    $("#rpp-svg-label").textContent = `mode: ${mode} | v=${vOut.toFixed(2)} w=${wOut.toFixed(2)}`;
+  }
+  ["#rpp-v","#rpp-ang","#rpp-curv","#rpp-rem","#rpp-obs"].forEach((s) => $(s).addEventListener("input", renderRpp));
+  renderRpp();
+
+  /* ---------- Day 33 SE(2) & Odom Lab ---------- */
+  const odomState = { dist: 0, vx: 0, vyaw: 0 };
+  function renderTf() {
+    const x = parseFloat($("#tf-x").value);
+    const y = parseFloat($("#tf-y").value);
+    const yawDeg = parseFloat($("#tf-yaw").value);
+    const lx = parseFloat($("#tf-lx").value);
+    $("#tf-x-val").textContent = x.toFixed(2) + " m";
+    $("#tf-y-val").textContent = y.toFixed(2) + " m";
+    $("#tf-yaw-val").textContent = yawDeg + "°";
+    $("#tf-lx-val").textContent = lx.toFixed(2) + " m";
+    const yaw = yawDeg * Math.PI / 180;
+    const olx = x + Math.cos(yaw) * lx;
+    const oly = y + Math.sin(yaw) * lx;
+    const px = olx + Math.cos(yaw) * 1.0;
+    const py = oly + Math.sin(yaw) * 1.0;
+    $("#tf-out-ol").textContent = `(${olx.toFixed(2)}, ${oly.toFixed(2)}, ${yawDeg}°)`;
+    $("#tf-out-pt").textContent = `(${px.toFixed(2)}, ${py.toFixed(2)})`;
+    $("#odom-out-dist").textContent = odomState.dist.toFixed(2) + " m";
+    $("#odom-out-cov").textContent = `${odomState.vx.toFixed(4)} / ${odomState.vyaw.toFixed(4)}`;
+  }
+  ["#tf-x","#tf-y","#tf-yaw","#tf-lx"].forEach((s) => $(s).addEventListener("input", renderTf));
+  $("#odom-step-btn").addEventListener("click", () => {
+    odomState.dist += 0.5;
+    odomState.vx += 0.0004;
+    odomState.vyaw += 0.0009;
+    $("#tf-log").textContent = "已前向积分 10 拍 (v=0.5m/s, dt=0.1s)：位置前进 0.5m，协方差单调增大并保持对称。";
+    renderTf();
+  });
+  $("#odom-turn-btn").addEventListener("click", () => {
+    odomState.dist += 0.4;
+    odomState.vx += 0.0008;
+    odomState.vyaw += 0.0036;
+    $("#tf-log").textContent = "已执行圆弧积分 10 拍 (v=0.4m/s, w=0.6rad/s)：转弯时航向不确定度 σ_yaw² 会显著放大并耦合到 x/y！";
+    renderTf();
+  });
+  $("#odom-reset-btn").addEventListener("click", () => {
+    odomState.dist = 0; odomState.vx = 0; odomState.vyaw = 0;
+    $("#tf-log").textContent = "里程计积分器与协方差已清零复位。";
+    renderTf();
+  });
+  renderTf();
+
+  /* ---------- Day 34 BT Lab ---------- */
+  const bt = { stuck: false, phase: 0, bakTicks: 0, spnTicks: 0, clrCnt: 0, bakCnt: 0, spnCnt: 0, st: {}, logs: [] };
+  function btLog(m) { bt.logs.unshift(m); if (bt.logs.length > 8) bt.logs.pop(); $("#bt-log").textContent = bt.logs.join("\n"); }
+  function btPaint() {
+    const ids = [["root","bt-root"],["nav","bt-nav"],["rec","bt-rec"],["clr","bt-clr"],["bak","bt-bak"],["spn","bt-spn"]];
+    for (const [k, id] of ids) {
+      const s = bt.st[k] || "IDLE";
+      const el = $("#" + id);
+      el.className = "bt-node st-" + s;
+      $("#" + id + "-st").textContent = s;
+    }
+    $("#bt-cnt-clr").textContent = String(bt.clrCnt);
+    $("#bt-cnt-bak").textContent = String(bt.bakCnt);
+    $("#bt-cnt-spn").textContent = String(bt.spnCnt);
+    $("#bt-root-out").textContent = bt.st.root || "IDLE";
+  }
+  function btStep() {
+    if (!bt.stuck) {
+      bt.st = { root: "SUCCESS", nav: "SUCCESS", rec: "IDLE", clr: "IDLE", bak: "IDLE", spn: "IDLE" };
+      btLog("[Tick] NotStuck=SUCCESS → 正常走 RPP 导航，无需恢复");
+      btPaint();
+      return;
+    }
+    const blk = $("#bt-block-back").checked;
+    if (bt.phase === 0) {
+      bt.clrCnt++; bt.phase = 1;
+      bt.st = { root: "RUNNING", nav: "FAILURE", rec: "RUNNING", clr: "SUCCESS", bak: "IDLE", spn: "IDLE" };
+      btLog("[Tick] NotStuck=FAILURE → ClearCostmap 清理动态障碍 SUCCESS");
+    } else if (bt.phase === 1) {
+      if (blk) {
+        bt.st = { root: "FAILURE", nav: "FAILURE", rec: "FAILURE", clr: "SUCCESS", bak: "FAILURE", spn: "IDLE" };
+        bt.phase = 0; bt.bakTicks = 0; bt.spnTicks = 0;
+        btLog("[Tick] BackUp 检测到后方有障碍，安全拒退返回 FAILURE！");
+      } else {
+        bt.bakTicks++;
+        if (bt.bakTicks < 3) {
+          bt.st = { root: "RUNNING", nav: "FAILURE", rec: "RUNNING", clr: "SUCCESS", bak: "RUNNING", spn: "IDLE" };
+          btLog(`[Tick] BackUp 倒车中 (${bt.bakTicks}/3)`);
+        } else {
+          bt.bakCnt++; bt.bakTicks = 0; bt.phase = 2;
+          bt.st = { root: "RUNNING", nav: "FAILURE", rec: "RUNNING", clr: "SUCCESS", bak: "SUCCESS", spn: "IDLE" };
+          btLog("[Tick] BackUp 倒车脱困 SUCCESS");
+        }
+      }
+    } else {
+      bt.spnTicks++;
+      if (bt.spnTicks < 3) {
+        bt.st = { root: "RUNNING", nav: "FAILURE", rec: "RUNNING", clr: "SUCCESS", bak: "SUCCESS", spn: "RUNNING" };
+        btLog(`[Tick] Spin 原地旋转中 (${bt.spnTicks}/3)`);
+      } else {
+        bt.spnCnt++; bt.spnTicks = 0; bt.phase = 0; bt.stuck = false;
+        bt.st = { root: "SUCCESS", nav: "FAILURE", rec: "SUCCESS", clr: "SUCCESS", bak: "SUCCESS", spn: "SUCCESS" };
+        btLog("[Tick] Spin SUCCESS → 整轮恢复完成，切回正常导航！");
+      }
+    }
+    btPaint();
+  }
+  $("#bt-stuck").addEventListener("click", () => { bt.stuck = true; bt.phase = 0; bt.bakTicks = 0; bt.spnTicks = 0; btLog("[注入] 机器人已判定卡死，下拍 Tick 将切入 Recovery 子树"); });
+  $("#bt-tick").addEventListener("click", btStep);
+  $("#bt-auto").addEventListener("click", () => { if (!bt.stuck) bt.stuck = true; let n = 0; while (bt.stuck && n < 10) { btStep(); n++; if (bt.st.bak === "FAILURE") break; } });
+  $("#bt-reset").addEventListener("click", () => { Object.assign(bt, { stuck: false, phase: 0, bakTicks: 0, spnTicks: 0, clrCnt: 0, bakCnt: 0, spnCnt: 0, st: {}, logs: [] }); btLog("[初始化] 行为树已重置"); btPaint(); });
+  btLog("[初始化] 行为树就绪，等待卡死注入或直接 Tick");
+  btPaint();
+
+  /* ---------- Day 35 Closed-Loop Replay ---------- */
+  const simScenarios = {
+    phantom: {
+      caption: "场景 A：幽灵噪点 → ClearCostmap → 直行到站",
+      path: "52,100 344,100",
+      pts: [[52,100,"正常 RPP","无"],[130,100,"发现障碍刹停","准备触发"],[115,100,"Clear+BackUp","恢复中"],[115,100,"Spin 原地转","恢复中"],[220,100,"重规划直行","已完成"],[344,100,"到达目标点","成功"]]
+    },
+    detour: {
+      caption: "场景 B：真实静态墙 → Clear 无效 → A* 绕障到站",
+      path: "52,100 130,100 165,42 225,42 265,100 344,100",
+      pts: [[52,100,"正常 RPP","无"],[130,100,"遇墙刹停","准备触发"],[115,100,"Clear无效+BackUp","恢复中"],[155,48,"Spin+A*绕行","已完成"],[235,48,"绕过静态墙","已完成"],[344,100,"到达目标点","成功"]]
+    }
+  };
+  let simMode = "phantom", simIdx = 0, simTimer = null;
+  function renderSim() {
+    const sc = simScenarios[simMode];
+    const [bx, by, ph, rec] = sc.pts[simIdx];
+    $("#sim-caption").textContent = sc.caption;
+    $("#sim-path").setAttribute("points", sc.path);
+    $("#sim-obs").setAttribute("opacity", simMode === "detour" ? "0.9" : (simIdx <= 1 ? "0.8" : "0.12"));
+    $("#sim-bot").setAttribute("cx", String(bx));
+    $("#sim-bot").setAttribute("cy", String(by));
+    $("#sim-phase").textContent = ph;
+    $("#sim-rec").textContent = rec;
+    $("#sim-state").textContent = `${simIdx + 1} / ${sc.pts.length}`;
+  }
+  $("#sim-mode-phantom").addEventListener("click", () => { simMode = "phantom"; simIdx = 0; $("#sim-mode-phantom").classList.add("primary"); $("#sim-mode-detour").classList.remove("primary"); renderSim(); });
+  $("#sim-mode-detour").addEventListener("click", () => { simMode = "detour"; simIdx = 0; $("#sim-mode-detour").classList.add("primary"); $("#sim-mode-phantom").classList.remove("primary"); renderSim(); });
+  $("#sim-step").addEventListener("click", () => { simIdx = (simIdx + 1) % simScenarios[simMode].pts.length; renderSim(); });
+  $("#sim-reset").addEventListener("click", () => { clearInterval(simTimer); simTimer = null; simIdx = 0; renderSim(); });
+  $("#sim-play").addEventListener("click", () => {
+    if (simTimer) { clearInterval(simTimer); simTimer = null; return; }
+    simTimer = setInterval(() => {
+      simIdx++;
+      if (simIdx >= simScenarios[simMode].pts.length) { simIdx = simScenarios[simMode].pts.length - 1; clearInterval(simTimer); simTimer = null; }
+      renderSim();
+    }, 650);
+  });
+  renderSim();
+
+  /* ---------- Flashcards & FAQ ---------- */
+  const cards = [
+    ["Day 31", "为什么 Costmap 要区分 Static 层和 Obstacle 层？", "静态层存建筑墙体，障碍层存临时传感器障碍。这样执行 ClearCostmap 恢复时只清空动态层，绝不会误删真实承重墙。"],
+    ["Day 31", "代价 252、253、254、255 各自代表什么？", "254 致命障碍中心；253 机器人内切半径禁入；1~252 指数膨胀缓冲引导走中线；255 未知空间（按 fail-closed 禁入）。"],
+    ["Day 31", "为什么指数膨胀用多源最小堆而不是反复覆盖？", "按离最近致命障碍格的精确欧氏距离展开，每个格子只结算一次最小距离，重叠障碍处代价也精确无误差。"],
+    ["Day 31", "world_to_map 把极大坐标直接强转 int 有何风险？", "会触发有符号整数溢出未定义行为（UB）。必须先用 isfinite 与 double 范围校验再强转。"],
+    ["Day 32", "Pure Pursuit 为什么要升级成 Regulated Pure Pursuit？", "纯跟踪在急弯、快到站和靠墙时不会主动降速，易甩尾擦碰。RPP 增加了曲率限速、接近减速和近障代价限速。"],
+    ["Day 32", "自适应前视距离 L 为什么要加最小和最大钳位？", "太小会导致高速蛇形震荡，太大会导致弯道切角撞墙，所以必须 clamp 到 [min_lookahead, max_lookahead]。"],
+    ["Day 32", "Pure Pursuit 曲率公式 κ = 2y / L² 里的 y 是什么坐标系？", "是机器人车体系 base_link 下的前视点横向偏移，正左负右；用全局 y 会直接算错方向。"],
+    ["Day 32", "航向偏差超过 45° 为什么要先原地旋转？", "否则纯跟踪会试图大幅倒拐或画超大弧线扫到旁边墙体；原地先对准方向更安全紧凑。"],
+    ["Day 33", "odom → base_link → laser 变换链如何算出点在 odom 的坐标？", "先复合 T(odom→laser) = T(odom→base_link) × T(base_link→laser)，再用它变换雷达系下的点。"],
+    ["Day 33", "为什么要检查坐标系成环和自环？", "如果允许 laser→odom 再挂回树里，递归回溯会死循环爆栈；写入前向上回溯即可 O(深度) 拦截。"],
+    ["Day 33", "角度为什么不能直接用 a - b 计算误差？", "+179° 与 -179° 实际只差 2°，直接相减得到 358° 会让小车疯狂原地转圈；必须归一化到 [-π, π]。"],
+    ["Day 33", "里程计协方差传播 P'=FPFᵀ+GQGᵀ 后为何要对称化？", "浮点舍入误差会逐步破坏对称性导致矩阵不再半正定；每次取 0.5*(P+Pᵀ) 可防数值漂移。"],
+    ["Day 34", "Sequence 和 ReactiveSequence 有什么区别？", "Sequence 记住 RUNNING 下标继续跑后面；ReactiveSequence 每拍都从头重检前提条件，条件一失效立刻重置下游节点。"],
+    ["Day 34", "为什么 Retry 节点失败后返回 RUNNING 而不是死循环重试？", "保证非阻塞 Tick 语义，让外层看门狗、取消指令和高优先级安全条件有机会在下一拍介入打断。"],
+    ["Day 34", "ClearCostmap、BackUp、Spin 三大恢复动作的顺序用意？", "先清幽灵障碍看是不是传感器噪点；不行再退半步拉开碰撞净空；最后原地转头重新扫描周围找新路。"],
+    ["Day 34", "BackUp 倒车恢复前必须检查什么？", "检查后方净空！如果后方紧贴墙壁或行人，强行倒车就是二次撞击，必须返回 FAILURE 安全刹停。"],
+    ["Day 35", "幽灵障碍和真实静态障碍在闭环恢复里结果有何不同？", "幽灵障碍被 ClearCostmap 清掉后直接重规划原路直行；真实静态障碍清不掉，靠 BackUp+Spin 后由 A* 规划绕障新路径到达。"],
+    ["Day 35", "如何判断机器人导航卡死需要进恢复子树？", "用滑动时间窗监测位移：若连续 N 拍位移仍小于阈值（如 0.04m），立即置 stuck_detected 并切换 BT 到恢复分支。"],
+    ["Day 35", "为什么闭环测试要同时跑 ASan 和 UBSan？", "普通测试跑通不代表没越界、没泄漏、没整数溢出 UB；ASan+UBSan 能把隐藏的内存和数值隐患当场抓出来。"],
+    ["Day 35", "如果把 Day 31–35 核心算法挂回真实 ROS 2 节点还需要做什么？", "用订阅喂入 /scan 与 /odom 更新 Costmap 与积分器，TF2 广播链，再用 LifecycleNode 与 Action Server 托管 BT 主循环。"]
+  ];
+  let cardIdx = 0, flipped = false, timerSec = 30, timerHandle = null;
+  const mastered = new Set();
+  function renderCard() {
+    const [tag, q, a] = cards[cardIdx];
+    $("#iv-tag").textContent = tag;
+    $("#iv-idx").textContent = `第 ${cardIdx + 1} / ${cards.length} 题`;
+    $("#iv-q").textContent = q;
+    $("#iv-a").textContent = a;
+    $("#iv-a").hidden = !flipped;
+    $("#iv-hint").hidden = flipped;
+    $("#flashcard").setAttribute("aria-expanded", flipped ? "true" : "false");
+    $("#btn-master").textContent = mastered.has(cardIdx) ? "取消已掌握" : "标记已掌握";
+    $("#iv-progress").textContent = `已掌握 ${mastered.size} / ${cards.length}`;
+    $("#iv-bar").style.width = `${Math.round((mastered.size / cards.length) * 100)}%`;
+  }
+  function flipCard() { flipped = !flipped; renderCard(); }
+  function resetTimer(start = false) {
+    clearInterval(timerHandle); timerHandle = null; timerSec = 30;
+    $("#iv-timer").textContent = "30s";
+    if (start) {
+      timerHandle = setInterval(() => {
+        timerSec--;
+        $("#iv-timer").textContent = timerSec > 0 ? timerSec + "s" : "时间到!";
+        if (timerSec <= 0) { clearInterval(timerHandle); timerHandle = null; notify("30 秒时间到，按 Space 看答法"); }
+      }, 1000);
+    }
+  }
+  $("#flashcard").addEventListener("click", flipCard);
+  $("#flashcard").addEventListener("keydown", (e) => { if (e.key === " " || e.key === "Enter") { e.preventDefault(); flipCard(); } });
+  $("#btn-prev-card").addEventListener("click", () => { cardIdx = (cardIdx - 1 + cards.length) % cards.length; flipped = false; resetTimer(false); renderCard(); });
+  $("#btn-next-card").addEventListener("click", () => { cardIdx = (cardIdx + 1) % cards.length; flipped = false; resetTimer(false); renderCard(); });
+  $("#btn-timer").addEventListener("click", () => resetTimer(true));
+  $("#btn-master").addEventListener("click", () => { mastered.has(cardIdx) ? mastered.delete(cardIdx) : mastered.add(cardIdx); renderCard(); });
+  renderCard();
+
+  const faqRows = [
+    ["Day 31", "清理动态障碍后承重墙不见了", "静态层与障碍层混在同一数组", "拆分为 static_layer_ 与 obstacle_layer_ 独立维护"],
+    ["Day 31", "极大世界坐标导致 ASan/UBSan 报错", "double 超范围强转 int 触发 UB", "先 isfinite + double 边界校验后再强转 int"],
+    ["Day 31", "膨胀值把 253 内切格误覆写掉", "缓冲代价上限设成 253/254", "指数缓冲钳制在 [0, 252]，保留 253/254 语义"],
+    ["Day 32", "急弯甩尾撞到走廊外壁", "未按曲率半径调节线速度", "R < min_radius 时按 R / min_radius 比例降速"],
+    ["Day 32", "大角度起步画大圈倒拐", "未启用原地旋转阈值", "|angle_to_target| >= 45° 时先 linear_x=0 原地转向"],
+    ["Day 33", "TF 查链陷入死循环爆栈", "插入边未检查是否形成环", "set_transform 时向上回溯检测环路与自环"],
+    ["Day 33", "航向在 ±π 附近突然狂转一圈", "未做角度周期归一化", "用 std::remainder 统一归一化到 [-π, π]"],
+    ["Day 34", "Retry 节点一次 Tick 卡死线程", "内部用 while 死循环重试", "失败返回 RUNNING，留到下一 Tick 重试"],
+    ["Day 34", "倒车恢复撞到后方墙壁", "未检测后方安全净空", "触发 BackUp 前更新 obstacle_blocking_backup 门控"],
+    ["Day 35", "真实静态墙触发恢复后仍反复卡死", "恢复完成后未重新规划路径", "BT 恢复成功后立刻调 A* 基于最新 Costmap 重规划"]
+  ];
+  const faqInput = $("#faq-search");
+  function renderFaq(kw = "") {
+    const q = kw.trim().toLowerCase();
+    const matched = faqRows.filter((r) => !q || r.some((c) => c.toLowerCase().includes(q)));
+    $("#faq-body").innerHTML = matched.length
+      ? matched.map((r) => `<tr><td><span class="pill ok">${esc(r[0])}</span></td><td>${esc(r[1])}</td><td>${esc(r[2])}</td><td><code>${esc(r[3])}</code></td></tr>`).join("")
+      : `<tr><td colspan="4" class="muted">没有匹配“${esc(kw)}”的条目，按 Esc 清空搜索。</td></tr>`;
+  }
+  renderFaq();
+  faqInput.addEventListener("input", () => renderFaq(faqInput.value));
+
+  document.addEventListener("keydown", (e) => {
+    const tag = (e.target && e.target.tagName) ? e.target.tagName.toLowerCase() : "";
+    const typing = tag === "input" || tag === "textarea" || tag === "select";
+    if (e.key === "Escape") {
+      if (dlg.open) dlg.close();
+      else if (faqInput.value) { faqInput.value = ""; renderFaq(""); notify("已清空搜索"); }
+      return;
+    }
+    if (typing) return;
+    if (e.key === "1") switchTab("d31");
+    else if (e.key === "2") switchTab("d32");
+    else if (e.key === "3") switchTab("d33");
+    else if (e.key === "4") switchTab("d34");
+    else if (e.key === "5") switchTab("d35");
+    else if (e.key === "/") { e.preventDefault(); switchTab("d35"); faqInput.focus(); }
+    else if (e.key === "t" || e.key === "T") themeBtn.click();
+    else if (e.key === "?") { dlg.open ? dlg.close() : dlg.showModal(); }
+    else if (currentTab === "d35") {
+      if (e.key === "j" || e.key === "J") $("#btn-next-card").click();
+      else if (e.key === "k" || e.key === "K") $("#btn-prev-card").click();
+      else if (e.key === "s" || e.key === "S") resetTimer(true);
+      else if (e.key === " ") { e.preventDefault(); flipCard(); }
+    }
+  });
+})();
+</script>
+</body>
+</html>
