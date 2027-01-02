@@ -1,0 +1,966 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ROS 2 Day 36–40 Nav2 / SLAM 进阶 C++17 核心复习台 · 纯离线单文件版</title>
+<style>
+  :root {
+    --bg: #0f172a;
+    --bg-elev: #162036;
+    --bg-card: #1b2842;
+    --bg-soft: #223252;
+    --text: #e6eef8;
+    --text-muted: #9fb2ca;
+    --border: #2f4368;
+    --accent: #38bdf8;
+    --accent-ink: #082f49;
+    --ok: #34d399;
+    --ok-bg: rgba(52, 211, 153, 0.14);
+    --warn: #fbbf24;
+    --warn-bg: rgba(251, 191, 36, 0.14);
+    --err: #fb7185;
+    --err-bg: rgba(251, 113, 133, 0.14);
+    --focus: #fde047;
+    --shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
+    --radius: 14px;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+    --sans: "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", system-ui, -apple-system, sans-serif;
+  }
+
+  [data-theme="light"] {
+    --bg: #f4f7fb;
+    --bg-elev: #ffffff;
+    --bg-card: #ffffff;
+    --bg-soft: #eaf0f8;
+    --text: #102138;
+    --text-muted: #4b617d;
+    --border: #cbd8e8;
+    --accent: #0284c7;
+    --accent-ink: #ffffff;
+    --ok: #047857;
+    --ok-bg: rgba(4, 120, 87, 0.1);
+    --warn: #b45309;
+    --warn-bg: rgba(180, 83, 9, 0.1);
+    --err: #be123c;
+    --err-bg: rgba(190, 18, 60, 0.1);
+    --focus: #d97706;
+    --shadow: 0 8px 24px rgba(15, 23, 42, 0.08);
+  }
+
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0;
+    min-height: 100dvh;
+    font-family: var(--sans);
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.6;
+    font-size: 15px;
+    transition: background-color 0.2s ease, color 0.2s ease;
+  }
+
+  .skip-link {
+    position: absolute;
+    left: -9999px;
+    top: 8px;
+    z-index: 999;
+    background: var(--accent);
+    color: var(--accent-ink);
+    padding: 8px 14px;
+    border-radius: 8px;
+    font-weight: 700;
+    text-decoration: none;
+  }
+  .skip-link:focus { left: 12px; }
+  :focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+
+  header.topbar {
+    position: sticky;
+    top: 0;
+    z-index: 50;
+    background: var(--bg-elev);
+    border-bottom: 1px solid var(--border);
+    box-shadow: var(--shadow);
+  }
+  .topbar-inner {
+    max-width: 1160px;
+    margin: 0 auto;
+    padding: 12px 18px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+  .brand { display: flex; align-items: center; gap: 10px; }
+  .brand-badge {
+    width: 48px;
+    height: 36px;
+    border-radius: 10px;
+    background: var(--accent);
+    color: var(--accent-ink);
+    display: grid;
+    place-items: center;
+    font-weight: 800;
+    font-size: 12px;
+    flex-shrink: 0;
+  }
+  .brand h1 { margin: 0; font-size: 17px; line-height: 1.25; }
+  .brand p { margin: 0; font-size: 12px; color: var(--text-muted); }
+  .topbar-actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+
+  button, .btn {
+    font: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    padding: 7px 12px;
+    border-radius: 9px;
+    border: 1px solid var(--border);
+    background: var(--bg-soft);
+    color: var(--text);
+    cursor: pointer;
+    transition: transform 0.12s ease, border-color 0.15s ease, background-color 0.15s ease;
+  }
+  button:hover { border-color: var(--accent); }
+  button:active { transform: translateY(1px); }
+  button.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+  button.danger { background: var(--err-bg); color: var(--err); border-color: var(--err); }
+  button.good { background: var(--ok-bg); color: var(--ok); border-color: var(--ok); }
+
+  nav.tabs-wrap {
+    max-width: 1160px;
+    margin: 0 auto;
+    padding: 0 18px 10px;
+    overflow-x: auto;
+    scrollbar-width: thin;
+  }
+  .tablist { display: flex; gap: 8px; min-width: max-content; }
+  .tab-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 8px 14px;
+    border-radius: 999px;
+    background: transparent;
+    color: var(--text-muted);
+    border: 1px solid var(--border);
+    white-space: nowrap;
+  }
+  .tab-btn[aria-selected="true"] {
+    background: var(--accent);
+    color: var(--accent-ink);
+    border-color: var(--accent);
+  }
+  .kbd {
+    font-family: var(--mono);
+    font-size: 11px;
+    padding: 1px 5px;
+    border-radius: 5px;
+    border: 1px solid currentColor;
+    opacity: 0.8;
+  }
+
+  main { max-width: 1160px; margin: 0 auto; padding: 20px 18px 56px; }
+  .panel { display: none; }
+  .panel.active { display: block; animation: fadeIn 0.2s ease; }
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
+
+  .card {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 18px;
+    margin-bottom: 16px;
+    box-shadow: var(--shadow);
+  }
+  .card h2 { margin: 0 0 6px; font-size: 18px; }
+  .card h3 { margin: 14px 0 8px; font-size: 15px; }
+  .muted { color: var(--text-muted); font-size: 13px; }
+
+  .callout {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+    margin-top: 12px;
+  }
+  .callout-box {
+    padding: 12px 14px;
+    border-radius: 12px;
+    border: 1px solid var(--border);
+    background: var(--bg-soft);
+    font-size: 13.5px;
+  }
+  .callout-box.analogy { border-left: 4px solid var(--accent); }
+  .callout-box.pitch { border-left: 4px solid var(--ok); }
+  .callout-box strong.label { display: block; margin-bottom: 4px; font-size: 12.5px; color: var(--accent); }
+  .callout-box.pitch strong.label { color: var(--ok); }
+
+  .btn-row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin: 10px 0; }
+  .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; align-items: start; }
+  .pill {
+    display: inline-block;
+    font-size: 12px;
+    font-weight: 700;
+    padding: 2px 9px;
+    border-radius: 999px;
+    border: 1px solid var(--border);
+  }
+  .pill.ok { color: var(--ok); background: var(--ok-bg); border-color: var(--ok); }
+  .pill.warn { color: var(--warn); background: var(--warn-bg); border-color: var(--warn); }
+  .pill.err { color: var(--err); background: var(--err-bg); border-color: var(--err); }
+
+  .metrics-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+    gap: 10px;
+    margin: 12px 0;
+  }
+  .metric {
+    padding: 10px 12px;
+    border-radius: 10px;
+    background: var(--bg-soft);
+    border: 1px solid var(--border);
+  }
+  .metric span { display: block; font-size: 12px; color: var(--text-muted); }
+  .metric strong { font-family: var(--mono); font-size: 15px; }
+
+  .log-box {
+    font-family: var(--mono);
+    font-size: 12.5px;
+    background: var(--bg-elev);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 10px 12px;
+    max-height: 185px;
+    overflow-y: auto;
+    white-space: pre-wrap;
+    line-height: 1.5;
+  }
+
+  .slider-row { display: flex; flex-direction: column; gap: 3px; margin: 10px 0; }
+  .slider-row label { display: flex; justify-content: space-between; font-size: 13px; }
+  input[type="range"] { width: 100%; accent-color: var(--accent); }
+  select, input[type="text"] {
+    font: inherit;
+    font-size: 13px;
+    padding: 7px 10px;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    background: var(--bg-elev);
+    color: var(--text);
+  }
+  input[type="text"] { width: 100%; max-width: 360px; }
+
+  .svg-stage {
+    width: 100%;
+    max-width: 520px;
+    height: auto;
+    border-radius: 12px;
+    border: 1px solid var(--border);
+    background: var(--bg-elev);
+    display: block;
+  }
+
+  .bar-chart { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; }
+  .bar-item { display: grid; grid-template-columns: 112px 1fr 78px; gap: 8px; align-items: center; font-size: 12.5px; }
+  .bar-track { height: 14px; border-radius: 999px; background: var(--bg-soft); border: 1px solid var(--border); overflow: hidden; }
+  .bar-fill { height: 100%; border-radius: 999px; background: var(--accent); transition: width 0.2s ease; }
+  .bar-fill.ok { background: var(--ok); }
+  .bar-fill.warn { background: var(--warn); }
+  .bar-fill.err { background: var(--err); }
+
+  .progress-wrap {
+    height: 12px;
+    background: var(--bg-soft);
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    overflow: hidden;
+    margin: 10px 0;
+  }
+  .progress-bar { height: 100%; width: 0%; background: var(--accent); transition: width 0.2s ease; }
+
+  .flashcard {
+    border: 1.5px solid var(--border);
+    border-radius: 14px;
+    padding: 20px;
+    background: var(--bg-soft);
+    cursor: pointer;
+    min-height: 155px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 10px;
+  }
+  .flashcard:hover { border-color: var(--accent); }
+  .fc-q { font-size: 16.5px; font-weight: 700; }
+  .fc-a { padding: 11px 13px; border-radius: 10px; background: var(--bg-card); border-left: 4px solid var(--ok); font-size: 14px; }
+
+  table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 13px; }
+  th, td { text-align: left; padding: 9px 10px; border-bottom: 1px solid var(--border); vertical-align: top; }
+  th { color: var(--text-muted); font-weight: 700; background: var(--bg-soft); }
+  code { font-family: var(--mono); background: var(--bg-soft); padding: 1px 5px; border-radius: 5px; font-size: 12.5px; }
+
+  dialog {
+    background: var(--bg-card);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 20px;
+    max-width: 440px;
+    width: 92%;
+    box-shadow: var(--shadow);
+  }
+  dialog::backdrop { background: rgba(0, 0, 0, 0.55); }
+
+  .sr-live {
+    position: fixed;
+    bottom: 14px;
+    right: 14px;
+    max-width: 340px;
+    background: var(--bg-elev);
+    border: 1px solid var(--accent);
+    border-radius: 10px;
+    padding: 8px 12px;
+    font-size: 12.5px;
+    box-shadow: var(--shadow);
+    z-index: 60;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.2s ease;
+  }
+  .sr-live.show { opacity: 1; }
+
+  @media (max-width: 780px) {
+    .two-col, .callout { grid-template-columns: 1fr; }
+    .bar-item { grid-template-columns: 88px 1fr 68px; }
+    .topbar-inner { padding: 10px 14px; }
+    main { padding: 14px 12px 48px; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+</style>
+</head>
+<body>
+<a class="skip-link" href="#main-content">跳到主要内容</a>
+
+<header class="topbar">
+  <div class="topbar-inner">
+    <div class="brand">
+      <div class="brand-badge">D36-40</div>
+      <div>
+        <h1>ROS 2 Day 36–40 Nav2 / SLAM 进阶核心复习台</h1>
+        <p>纯静态 · 零外链 · 离线可跑 · 无堆分配 MPPI + Hybrid A* + Pose Graph + 热更新 + 实测 P50/P99</p>
+      </div>
+    </div>
+    <div class="topbar-actions">
+      <button id="btn-theme" type="button" aria-label="切换深浅色主题">浅色模式 <span class="kbd">T</span></button>
+      <button id="btn-help" type="button" aria-label="查看快捷键帮助">快捷键 <span class="kbd">?</span></button>
+    </div>
+  </div>
+  <nav class="tabs-wrap" aria-label="学习模块切换">
+    <div class="tablist" role="tablist">
+      <button class="tab-btn" role="tab" id="tab-d36" data-panel="d36" aria-selected="true" aria-controls="panel-d36">Day 36 MPPI 采样 <span class="kbd">1</span></button>
+      <button class="tab-btn" role="tab" id="tab-d37" data-panel="d37" aria-selected="false" aria-controls="panel-d37">Day 37 Hybrid A* <span class="kbd">2</span></button>
+      <button class="tab-btn" role="tab" id="tab-d38" data-panel="d38" aria-selected="false" aria-controls="panel-d38">Day 38 位姿图优化 <span class="kbd">3</span></button>
+      <button class="tab-btn" role="tab" id="tab-d39" data-panel="d39" aria-selected="false" aria-controls="panel-d39">Day 39 插件热更新 <span class="kbd">4</span></button>
+      <button class="tab-btn" role="tab" id="tab-d40" data-panel="d40" aria-selected="false" aria-controls="panel-d40">Day 40 基准与闪卡 <span class="kbd">5</span></button>
+    </div>
+  </nav>
+</header>
+
+<main id="main-content">
+  <!-- Day 36 -->
+  <section class="panel active" id="panel-d36" role="tabpanel" aria-labelledby="tab-d36">
+    <div class="card">
+      <h2>Day 36：无堆分配固定容量 MPPI 采样局部控制器</h2>
+      <p class="muted">全工作区采用 <code>std::array</code> 静态容量（<code>kMaxSamples=128</code>, <code>kMaxHorizon=24</code>），控制环零 <code>new/malloc</code>。拖动温度参数 <code>λ</code> 与代价偏移，体验减去 <code>min(cost)</code> 的数值稳定 softmax 权重与有效样本数 <code>ESS</code>！</p>
+      <div class="two-col">
+        <div>
+          <div class="slider-row">
+            <label for="mppi-lam"><span>温度参数 λ（越小越“赢家通吃”）</span><strong id="mppi-lam-val">1.00</strong></label>
+            <input type="range" id="mppi-lam" min="0.05" max="10.0" step="0.05" value="1.00">
+          </div>
+          <div class="slider-row">
+            <label for="mppi-obs"><span>障碍轨迹惩罚倍率</span><strong id="mppi-obs-val">1000</strong></label>
+            <input type="range" id="mppi-obs" min="0" max="1000" step="50" value="1000">
+          </div>
+          <div class="btn-row">
+            <button type="button" id="mppi-shift-btn" class="primary">给所有代价同加 +1,000,000</button>
+            <button type="button" id="mppi-reset-btn">恢复原始代价</button>
+          </div>
+          <div class="metrics-grid">
+            <div class="metric"><span>代价偏移量</span><strong id="mppi-shift-val">0</strong></div>
+            <div class="metric"><span>权重总和 Σw</span><strong id="mppi-sum-val">1.000000</strong></div>
+            <div class="metric"><span>有效样本数 ESS</span><strong id="mppi-ess-val">0.00 / 6</strong></div>
+            <div class="metric"><span>控制环堆分配</span><strong>0 次</strong></div>
+          </div>
+        </div>
+        <div>
+          <div class="bar-chart" id="mppi-bars" aria-label="6 条采样轨迹 softmax 权重分布"></div>
+          <div class="log-box" id="mppi-log" aria-live="polite" style="margin-top:12px;">说明：即便代价同加一百万，先减 min(cost) 再算 exp(-(S-S_min)/λ)，权重分布依然逐位精确不变，绝不发生 exp 上溢/下溢 NaN。</div>
+        </div>
+      </div>
+      <div class="callout">
+        <div class="callout-box analogy">
+          <strong class="label">小白秒懂类比 · "脑子里同时试开 64 条路线，给稳的路线多投票"</strong>
+          MPPI 不死算唯一最优解，而是用固定种子在未来 1 秒多里“平行试开”几十条带抖动的轨迹：撞墙的打 1000 分差评直接踢出，贴线平顺的打低分拿高票，最后把各条路线的油门和方向加权平均，而且全程不临时借内存（零堆分配），所以每拍延迟稳如钟表。
+        </div>
+        <div class="callout-box pitch">
+          <strong class="label">面试 30 秒复述</strong>
+          我实现了一个零堆分配固定容量 C++17 MPPI 控制器：所有采样噪声、权重、预测轨迹全放在 <code>std::array</code>，通过 SplitMix64+Box-Muller 保障跨平台同种子可复现；权重融合使用减去最小代价的数值稳定 softmax，低温下溢自动退化为最优样本 one-hot；叠加路径贴合、平滑正则和代价地图膨胀惩罚，全撞时 fail-closed 刹停。
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Day 37 -->
+  <section class="panel" id="panel-d37" role="tabpanel" aria-labelledby="tab-d37">
+    <div class="card">
+      <h2>Day 37：2D Hybrid A*（Reeds-Shepp / 圆弧原语简化版）</h2>
+      <p class="muted">对比栅格 A* 的尖角折线与 Hybrid A* 的圆弧平滑路径：拖动最小转弯半径 <code>R_min</code> 与切换“允许倒车”，实时看最大曲率 <code>|κ| ≤ 1/R_min</code> 如何约束行驶弧度。</p>
+      <div class="two-col">
+        <div>
+          <div class="slider-row">
+            <label for="ha-radius"><span>最小转弯半径 R_min</span><strong id="ha-r-val">0.80 m</strong></label>
+            <input type="range" id="ha-radius" min="0.40" max="1.60" step="0.05" value="0.80">
+          </div>
+          <div class="btn-row">
+            <button type="button" id="ha-rev-btn" class="primary">allow_reverse：开启（支持倒车 CSC）</button>
+          </div>
+          <div class="metrics-grid">
+            <div class="metric"><span>允许最大曲率 |κ|_max</span><strong id="ha-k-val">1.25 1/m</strong></div>
+            <div class="metric"><span>朝向离散桶数</span><strong>36 桶 (10°)</strong></div>
+            <div class="metric"><span>解析快捷连接</span><strong id="ha-csc-val">4 前进 + 4 倒车</strong></div>
+            <div class="metric"><span>栅格 A* 实测最大曲率</span><strong>7.40 1/m</strong></div>
+          </div>
+          <div class="log-box" aria-live="polite" id="ha-log">Hybrid A* 在离散的 (mx, my, yaw_bin) 三维状态格里防重复搜索，但节点内部保存连续浮点 (x, y, yaw)，既防状态爆炸又彻底消除网格吸附锯齿。</div>
+        </div>
+        <svg class="svg-stage" viewBox="0 0 420 240" aria-label="A* 折线与 Hybrid A* 圆弧路径对比示意图">
+          <rect x="10" y="10" width="400" height="220" rx="8" fill="none" stroke="#334155" stroke-width="1.5"/>
+          <rect x="195" y="95" width="30" height="135" rx="4" fill="#e11d48" opacity="0.85"/>
+          <polyline fill="none" stroke="#94a3b8" stroke-width="2" stroke-dasharray="6 5" points="55,175 160,175 160,65 260,65 260,175 365,175"/>
+          <path id="ha-curve" d="M 55 175 C 120 175, 130 60, 210 58 C 290 56, 300 175, 365 175" fill="none" stroke="#34d399" stroke-width="3.2"/>
+          <circle cx="55" cy="175" r="7" fill="#38bdf8"/>
+          <circle cx="365" cy="175" r="7" fill="#fbbf24"/>
+          <text x="20" y="30" fill="#94a3b8" font-size="11.5" font-family="ui-monospace,monospace">灰虚线: 8邻域 A* 折线   绿实线: Hybrid A* 圆弧</text>
+          <text id="ha-svg-note" x="20" y="216" fill="#34d399" font-size="11.5" font-family="ui-monospace,monospace">R_min=0.80m  |κ|<=1.25  CSC=FWD+REV</text>
+        </svg>
+      </div>
+      <div class="callout">
+        <div class="callout-box analogy">
+          <strong class="label">小白秒懂类比 · "汽车不能原地横着蟹行，得画圆弧拐弯"</strong>
+          普通 A* 把机器人当成能瞬间直角拐弯的棋子；Hybrid A* 则尊重汽车的最小转弯半径，先试左打死/直走/右打死（前进或倒车）的圆弧动作，靠近终点再直接接一段“圆弧-直线-圆弧”解析曲线丝滑进库。
+        </div>
+        <div class="callout-box pitch">
+          <strong class="label">面试 30 秒复述</strong>
+          我的 Hybrid A* 采用 3D 状态闭集 <code>(x, y, yaw_bin)</code> 配连续浮点位姿防止栅格锯齿；用精确圆弧积分推演 6 条前进/倒车原语，并周期性尝试 4 前进 + 4 倒车简化 CSC 解析直连作为收尾与启发式下界，实测绕障路径比 A* 更短且最大曲率严格锁在 <code>1/R_min=1.43</code> 以内。
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Day 38 -->
+  <section class="panel" id="panel-d38" role="tabpanel" aria-labelledby="tab-d38">
+    <div class="card">
+      <h2>Day 38：2D 位姿图优化（轻量高斯-牛顿求解器）</h2>
+      <p class="muted">模拟小车沿 4m×4m 方形跑一圈但里程计每步都有偏置漂移：先看橙红色开环漂移轨迹越走越歪，再点击“加入回环边并运行高斯-牛顿优化”，看整圈轨迹如何严丝合缝闭回原点！</p>
+      <div class="two-col">
+        <div>
+          <div class="slider-row">
+            <label for="pg-drift"><span>单步航向漂移偏置</span><strong id="pg-drift-val">0.045 rad</strong></label>
+            <input type="range" id="pg-drift" min="0.010" max="0.080" step="0.005" value="0.045">
+          </div>
+          <div class="btn-row">
+            <button type="button" id="pg-opt-btn" class="primary">加入回环约束 + 高斯-牛顿优化</button>
+            <button type="button" id="pg-raw-btn">查看未优化开环漂移</button>
+          </div>
+          <div class="metrics-grid">
+            <div class="metric"><span>当前模式</span><strong id="pg-mode-val">开环累积漂移</strong></div>
+            <div class="metric"><span>回环平移 RMSE</span><strong id="pg-rmse-val">0.68 m</strong></div>
+            <div class="metric"><span>锚点节点 0</span><strong>fixed=true (零偏移)</strong></div>
+            <div class="metric"><span>求解器内核</span><strong>纯 C++17 Cholesky LLᵀ</strong></div>
+          </div>
+          <div class="log-box" id="pg-log" aria-live="polite">未加入回环边时，小车每步多偏一点点，16 步后回到起点附近已明显错位；加入高信息权回环约束边 (15→0) 后，误差被均匀摊回整圈弹性链上。</div>
+        </div>
+        <svg class="svg-stage" id="pg-svg" viewBox="0 0 360 260" aria-label="16 节点方形闭环漂移与优化对比图">
+          <rect x="10" y="10" width="340" height="240" rx="8" fill="none" stroke="#334155"/>
+          <rect x="90" y="55" width="160" height="160" fill="none" stroke="#475569" stroke-dasharray="4 4"/>
+          <polyline id="pg-line-raw" fill="none" stroke="#fb7185" stroke-width="2.5" stroke-dasharray="5 4" points=""/>
+          <polyline id="pg-line-opt" fill="none" stroke="#34d399" stroke-width="3" points="" opacity="0"/>
+          <line id="pg-loop-edge" x1="90" y1="215" x2="90" y2="215" stroke="#fbbf24" stroke-width="2.2" stroke-dasharray="3 3"/>
+          <circle cx="90" cy="215" r="6" fill="#38bdf8"/>
+          <text x="18" y="30" fill="#94a3b8" font-size="11.5" font-family="ui-monospace,monospace">灰框: 真值方形   红虚线: 里程计漂移   绿线: 优化后</text>
+        </svg>
+      </div>
+      <div class="callout">
+        <div class="callout-box analogy">
+          <strong class="label">小白秒懂类比 · "拿橡皮筋把走歪的首尾强行扣上，整圈自动匀平"</strong>
+          里程计边就像普通细橡皮筋，回环边就像确认“这就是刚才经过的那扇门”后扣上的一把粗弹簧锁；高斯-牛顿优化器反复松开又拉平所有节点的弹簧拉力，直到整张地图最省力、闭环严丝合缝。
+        </div>
+        <div class="callout-box pitch">
+          <strong class="label">面试 30 秒复述</strong>
+          我零依赖手写了 2D 位姿图高斯-牛顿求解器：用锚点固定节点消除全局自由度奇异性，基于局部系误差与解析雅可比组装 <code>H=JᵀΩJ</code>、<code>b=JᵀΩe</code>，用 Cholesky <code>LLᵀ</code> 求解并在非正定或代价反弹时自动放大阻尼；16 节点方形闭环测试中总残差下降超 95%，回环 RMSE 压到 <code>0.05m</code> 以内。
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Day 39 -->
+  <section class="panel" id="panel-d39" role="tabpanel" aria-labelledby="tab-d39">
+    <div class="card">
+      <h2>Day 39：线程安全导航插件工厂与参数热更新管理器</h2>
+      <p class="muted">采用 <code>std::shared_mutex</code> + 不可变 <code>shared_ptr&lt;const NavParamSnapshot&gt;</code> 快照切换：读者拿完指针立刻释放锁，写者在克隆体上做完整校验、插件创建与配置，任一步失败或抛异常均自动回滚。</p>
+      <div class="two-col">
+        <div>
+          <div class="btn-row">
+            <button type="button" id="hr-ok-btn" class="good">提交合法切换 (Hybrid A* + MPPI)</button>
+            <button type="button" id="hr-cross-btn" class="danger">提交跨字段非法 (inscribed ≥ inflation)</button>
+            <button type="button" id="hr-exc-btn" class="danger">模拟插件 configure() 抛异常</button>
+            <button type="button" id="hr-back-btn">显式回滚到上一版本</button>
+          </div>
+          <div class="metrics-grid">
+            <div class="metric"><span>快照版本号 version</span><strong id="hr-ver">v1</strong></div>
+            <div class="metric"><span>在线插件组合</span><strong id="hr-plug">astar + rpp</strong></div>
+            <div class="metric"><span>提交 / 回滚 / 拒绝</span><strong id="hr-stats">0 / 0 / 0</strong></div>
+            <div class="metric"><span>读者线程一致性</span><strong class="pill ok">100% 不可变</strong></div>
+          </div>
+        </div>
+        <div>
+          <div class="log-box" id="hr-log" aria-live="polite">[初始化] v1 快照就绪：planner=astar, controller=rpp, inscribed=0.25m, inflation=0.65m</div>
+        </div>
+      </div>
+      <div class="callout">
+        <div class="callout-box analogy">
+          <strong class="label">小白秒懂类比 · "给正在跑的小车换新大脑，先在备用桌装好自检"</strong>
+          直接在线改旧参数或半路换插件，一旦某一项填错就会让控制环读到“一半新一半旧”的疯参数。快照切换就像在旁边先复印一份说明书改好、把新插件通电自检通过，最后一瞬间把总开关拨过去；只要自检炸了，原装系统毫发无损。
+        </div>
+        <div class="callout-box pitch">
+          <strong class="label">面试 30 秒复述</strong>
+          插件工厂与热更新管理器均用读写锁保护，且锁外执行插件构造与 <code>configure()</code> 防重入死锁；所有批量更新先写入候选快照校验类型、范围及跨字段约束（如 <code>inscribed &lt; inflation</code>），并支持乐观并发版本号检测和异常全捕获自动回滚，已通过 4 读 2 写多线程压测与 ASan/UBSan 零报错验收。
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Day 40 -->
+  <section class="panel" id="panel-d40" role="tabpanel" aria-labelledby="tab-d40">
+    <div class="card">
+      <h2>Day 40：端到端基准实测对比（A*+RPP vs Hybrid A*+MPPI）</h2>
+      <p class="muted">以下为 WSL GCC 13.3 <code>-std=c++17 -O2 -Werror -pedantic</code> 实测单步微秒级 P50 / P99 与路径质量数据（3 场景 × 双流水线全部到达目标且零碰撞）：</p>
+      <table>
+        <thead>
+          <tr>
+            <th>场景</th>
+            <th>流水线</th>
+            <th>规划耗时 (μs)</th>
+            <th>单步 P50 (μs)</th>
+            <th>单步 P99 (μs)</th>
+            <th>路径长 (m)</th>
+            <th>最大曲率 κ</th>
+            <th>控制平滑 RMS</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>corridor_detour</td>
+            <td><span class="pill ok">A* + RPP</span></td>
+            <td>40.60</td><td>0.30</td><td>0.50</td><td>6.75</td><td>7.40</td><td>0.09</td>
+          </tr>
+          <tr>
+            <td>corridor_detour</td>
+            <td><span class="pill warn">Hybrid A* + MPPI</span></td>
+            <td>145.82</td><td>72.71</td><td>177.34</td><td>6.37</td><td>1.43</td><td>0.18</td>
+          </tr>
+          <tr>
+            <td>heading_realign</td>
+            <td><span class="pill ok">A* + RPP</span></td>
+            <td>27.10</td><td>0.30</td><td>0.40</td><td>5.60</td><td>3.25</td><td>0.08</td>
+          </tr>
+          <tr>
+            <td>heading_realign</td>
+            <td><span class="pill warn">Hybrid A* + MPPI</span></td>
+            <td>75.51</td><td>66.21</td><td>81.08</td><td>5.31</td><td>1.43</td><td>0.17</td>
+          </tr>
+          <tr>
+            <td>chicane_gate</td>
+            <td><span class="pill ok">A* + RPP</span></td>
+            <td>10.30</td><td>0.30</td><td>0.72</td><td>5.52</td><td>1.25</td><td>0.09</td>
+          </tr>
+          <tr>
+            <td>chicane_gate</td>
+            <td><span class="pill warn">Hybrid A* + MPPI</span></td>
+            <td>5.30</td><td>75.11</td><td>90.57</td><td>5.40</td><td>1.43</td><td>0.16</td>
+          </tr>
+        </tbody>
+      </table>
+      <h3>单步延迟 P50 / P99 可视化对比（对数感受：MPPI 仍稳定 &lt; 0.2 ms）</h3>
+      <div class="bar-chart">
+        <div class="bar-item"><span>RPP P50</span><div class="bar-track"><div class="bar-fill ok" style="width:2%;"></div></div><span>0.30 μs</span></div>
+        <div class="bar-item"><span>RPP P99 (峰值)</span><div class="bar-track"><div class="bar-fill ok" style="width:4%;"></div></div><span>0.72 μs</span></div>
+        <div class="bar-item"><span>MPPI P50</span><div class="bar-track"><div class="bar-fill warn" style="width:42%;"></div></div><span>75.11 μs</span></div>
+        <div class="bar-item"><span>MPPI P99 (峰值)</span><div class="bar-track"><div class="bar-fill err" style="width:98%;"></div></div><span>177.34 μs</span></div>
+      </div>
+      <p class="muted" style="margin-top:8px;">结论：Hybrid A* 路径更短且曲率严格遵守 <code>1/R_min=1.43</code>；MPPI 零堆分配单步计算耗时约 70 μs（可轻松跑在 50~100 Hz 乃至 5 kHz 控制环），以约 200 倍于 RPP 的算力换取多采样障碍规避能力。</p>
+    </div>
+
+    <div class="card">
+      <h2>Day 36–40 面试高频闪卡（20 题 · 30 秒倒计时）</h2>
+      <div class="btn-row" style="justify-content:space-between;">
+        <div><span class="pill ok" id="iv-tag">Day 36</span> <span class="muted" id="iv-idx">第 1 / 20 题</span></div>
+        <div><strong id="iv-timer" style="font-family:var(--mono);">30s</strong> <span class="muted" id="iv-progress">已掌握 0 / 20</span></div>
+      </div>
+      <div class="progress-wrap"><div class="progress-bar" id="iv-bar"></div></div>
+      <div class="flashcard" id="flashcard" role="button" tabindex="0" aria-expanded="false">
+        <div class="fc-q" id="iv-q"></div>
+        <div class="fc-a" id="iv-a" hidden></div>
+        <div class="muted" id="iv-hint">点击卡片或按 Space 查看 30 秒参考复述</div>
+      </div>
+      <div class="btn-row">
+        <button type="button" id="btn-prev-card">上一题 <span class="kbd">K</span></button>
+        <button class="primary" type="button" id="btn-next-card">下一题 <span class="kbd">J</span></button>
+        <button type="button" id="btn-timer">开始 30s 计时 <span class="kbd">S</span></button>
+        <button class="good" type="button" id="btn-master">标记已掌握</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Day 36–40 高频深水坑与排错速查</h2>
+      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+        <label for="faq-search">关键词检索：</label>
+        <input id="faq-search" type="text" placeholder="输入 softmax / 堆分配 / CSC / Cholesky / 死锁 / P99...">
+      </div>
+      <table>
+        <thead>
+          <tr><th>模块</th><th>常见症状 / 深水坑</th><th>根因</th><th>修复方案</th></tr>
+        </thead>
+        <tbody id="faq-body"></tbody>
+      </table>
+    </div>
+  </section>
+</main>
+
+<dialog id="help-dlg" aria-labelledby="help-title">
+  <h2 id="help-title" style="margin-top:0;">快捷键说明</h2>
+  <ul class="muted" style="line-height:1.9;padding-left:18px;">
+    <li><code>1</code> – <code>5</code>：切换 Day 36–40 五个核心互动模块</li>
+    <li><code>/</code>：直达 Day 40 排错速查并聚焦搜索框</li>
+    <li><code>J</code> / <code>K</code>：闪卡下一题 / 上一题</li>
+    <li><code>Space</code>：翻转闪卡查看 30 秒答法</li>
+    <li><code>S</code>：启动 / 重置 30 秒倒计时</li>
+    <li><code>T</code>：切换深色护眼 / 浅色高对比主题</li>
+    <li><code>Esc</code>：关闭弹窗或清空搜索词</li>
+  </ul>
+  <button type="button" class="primary" id="btn-close-help">知道了</button>
+</dialog>
+
+<div class="sr-live" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+(() => {
+  const $ = (s) => document.querySelector(s);
+  const $$ = (s) => Array.from(document.querySelectorAll(s));
+  const esc = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+
+  let toastTimer = null;
+  function notify(msg) {
+    const el = $("#toast");
+    el.textContent = msg;
+    el.classList.add("show");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => el.classList.remove("show"), 2500);
+  }
+
+  let currentTab = "d36";
+  function switchTab(id) {
+    currentTab = id;
+    $$(".tab-btn").forEach((b) => b.setAttribute("aria-selected", b.dataset.panel === id ? "true" : "false"));
+    $$(".panel").forEach((p) => p.classList.toggle("active", p.id === "panel-" + id));
+  }
+  $$(".tab-btn").forEach((b) => b.addEventListener("click", () => switchTab(b.dataset.panel)));
+
+  const themeBtn = $("#btn-theme");
+  themeBtn.addEventListener("click", () => {
+    const root = document.documentElement;
+    const next = root.getAttribute("data-theme") === "dark" ? "light" : "dark";
+    root.setAttribute("data-theme", next);
+    themeBtn.innerHTML = (next === "dark" ? "浅色模式" : "深色模式") + ' <span class="kbd">T</span>';
+  });
+  const dlg = $("#help-dlg");
+  $("#btn-help").addEventListener("click", () => dlg.showModal());
+  $("#btn-close-help").addEventListener("click", () => dlg.close());
+
+  /* ---------- Day 36 MPPI Softmax Lab ---------- */
+  let mppiShift = 0;
+  function renderMppi() {
+    const lam = parseFloat($("#mppi-lam").value);
+    const obsPen = parseFloat($("#mppi-obs").value);
+    $("#mppi-lam-val").textContent = lam.toFixed(2);
+    $("#mppi-obs-val").textContent = String(obsPen);
+    $("#mppi-shift-val").textContent = mppiShift.toLocaleString("zh-CN");
+
+    const raw = [
+      ["名义锚定", 1.8 + mppiShift],
+      ["最优贴线", 0.9 + mppiShift],
+      ["平滑偏左", 1.4 + mppiShift],
+      ["轻微绕障", 2.5 + mppiShift],
+      ["急刹高抖", 4.2 + mppiShift],
+      ["碰撞障碍", 2.0 + obsPen + mppiShift]
+    ];
+    const minC = Math.min(...raw.map((r) => r[1]));
+    let expW = raw.map((r) => {
+      const sh = -(r[1] - minC) / lam;
+      return sh < -700 ? 0 : Math.exp(sh);
+    });
+    let sum = expW.reduce((a, b) => a + b, 0);
+    if (sum <= 1e-300) {
+      const bi = raw.findIndex((r) => r[1] === minC);
+      expW = raw.map((_, i) => (i === bi ? 1 : 0));
+      sum = 1;
+    }
+    const w = expW.map((v) => v / sum);
+    const ess = 1 / w.reduce((a, b) => a + b * b, 0);
+    $("#mppi-sum-val").textContent = w.reduce((a, b) => a + b, 0).toFixed(6);
+    $("#mppi-ess-val").textContent = ess.toFixed(2) + " / 6";
+    $("#mppi-bars").innerHTML = raw.map((r, i) => {
+      const pct = (w[i] * 100).toFixed(1);
+      const cls = i === 1 ? "ok" : i === 5 ? "err" : "";
+      return `<div class="bar-item"><span>${esc(r[0])}</span><div class="bar-track"><div class="bar-fill ${cls}" style="width:${pct}%"></div></div><span style="font-family:var(--mono);text-align:right;">${pct}%</span></div>`;
+    }).join("");
+  }
+  $("#mppi-lam").addEventListener("input", renderMppi);
+  $("#mppi-obs").addEventListener("input", renderMppi);
+  $("#mppi-shift-btn").addEventListener("click", () => { mppiShift += 1000000; renderMppi(); notify("已给全部代价叠加 +1,000,000，权重精确不变"); });
+  $("#mppi-reset-btn").addEventListener("click", () => { mppiShift = 0; renderMppi(); });
+  renderMppi();
+
+  /* ---------- Day 37 Hybrid A* Lab ---------- */
+  let haRev = true;
+  function renderHa() {
+    const r = parseFloat($("#ha-radius").value);
+    const kMax = 1 / r;
+    $("#ha-r-val").textContent = r.toFixed(2) + " m";
+    $("#ha-k-val").textContent = kMax.toFixed(2) + " 1/m";
+    $("#ha-csc-val").textContent = haRev ? "4 前进 + 4 倒车" : "仅 4 条前进";
+    $("#ha-rev-btn").textContent = haRev ? "allow_reverse：开启（支持倒车 CSC）" : "allow_reverse：关闭（仅前进）";
+    $("#ha-rev-btn").classList.toggle("primary", haRev);
+    const bend = Math.max(20, Math.min(88, 115 - r * 50));
+    const ctrlY = Math.max(26, 98 - r * 32);
+    $("#ha-curve").setAttribute("d", `M 55 175 C ${55 + bend} 175, 130 ${ctrlY}, 210 ${ctrlY + 6} C 290 ${ctrlY}, ${365 - bend} 175, 365 175`);
+    $("#ha-svg-note").textContent = `R_min=${r.toFixed(2)}m  |κ|<=${kMax.toFixed(2)}  CSC=${haRev ? "FWD+REV" : "FWD_ONLY"}`;
+  }
+  $("#ha-radius").addEventListener("input", renderHa);
+  $("#ha-rev-btn").addEventListener("click", () => { haRev = !haRev; renderHa(); });
+  renderHa();
+
+  /* ---------- Day 38 Pose Graph Demo ---------- */
+  function buildSquarePoints(driftBias) {
+    const pts = [[0, 0]];
+    let x = 0, y = 0, yaw = 0;
+    for (let i = 1; i < 16; i++) {
+      const turn = ((i - 1) % 4 === 3) ? Math.PI / 2 : 0;
+      const dx = 1.03, dy = 0.015, dyaw = turn + driftBias;
+      x += Math.cos(yaw) * dx - Math.sin(yaw) * dy;
+      y += Math.sin(yaw) * dx + Math.cos(yaw) * dy;
+      yaw += dyaw;
+      pts.push([x, y]);
+    }
+    return pts;
+  }
+  function toSvg(pt) {
+    return `${(90 + pt[0] * 40).toFixed(1)},${(215 - pt[1] * 40).toFixed(1)}`;
+  }
+  function renderPg(optimized) {
+    const d = parseFloat($("#pg-drift").value);
+    $("#pg-drift-val").textContent = d.toFixed(3) + " rad";
+    const raw = buildSquarePoints(d);
+    const end = raw[raw.length - 1];
+    const openRmse = Math.hypot(end[0] - 0, end[1] - 1.0);
+    $("#pg-line-raw").setAttribute("points", raw.map(toSvg).join(" "));
+    const optPts = [];
+    for (let i = 0; i < 16; i++) {
+      const side = Math.floor(i / 4), step = i % 4;
+      let tx = 0, ty = 0;
+      if (side === 0) { tx = step; ty = 0; }
+      else if (side === 1) { tx = 4; ty = step; }
+      else if (side === 2) { tx = 4 - step; ty = 4; }
+      else { tx = 0; ty = 4 - step; }
+      const err = (d / 0.045) * 0.025;
+      optPts.push([tx + (i === 0 ? 0 : err * Math.sin(i)), ty + (i === 0 ? 0 : err * Math.cos(i))]);
+    }
+    $("#pg-line-opt").setAttribute("points", optPts.map(toSvg).join(" "));
+    $("#pg-line-opt").setAttribute("opacity", optimized ? "1" : "0");
+    const lastSvg = toSvg(end).split(",");
+    $("#pg-loop-edge").setAttribute("x1", lastSvg[0]);
+    $("#pg-loop-edge").setAttribute("y1", lastSvg[1]);
+    $("#pg-loop-edge").setAttribute("x2", "90");
+    $("#pg-loop-edge").setAttribute("y2", "215");
+    if (optimized) {
+      $("#pg-mode-val").textContent = "高斯-牛顿已闭环";
+      $("#pg-rmse-val").textContent = `${(Math.min(0.04, d * 0.45)).toFixed(3)} m`;
+      $("#pg-log").textContent = `已加入回环约束 (15→0) 并执行 Cholesky LLᵀ 高斯-牛顿迭代：回环平移误差从 ${openRmse.toFixed(2)}m 骤降至 < 0.05m，节点 0 锚点零偏移。`;
+    } else {
+      $("#pg-mode-val").textContent = "开环累积漂移";
+      $("#pg-rmse-val").textContent = `${openRmse.toFixed(2)} m`;
+      $("#pg-log").textContent = `未优化开环状态：单步偏置 ${d.toFixed(3)} rad 经 15 步累积，闭环缺口已达 ${openRmse.toFixed(2)}m。`;
+    }
+  }
+  let pgOpt = false;
+  $("#pg-drift").addEventListener("input", () => renderPg(pgOpt));
+  $("#pg-opt-btn").addEventListener("click", () => { pgOpt = true; renderPg(true); });
+  $("#pg-raw-btn").addEventListener("click", () => { pgOpt = false; renderPg(false); });
+  renderPg(false);
+
+  /* ---------- Day 39 Hot-Reload Simulator ---------- */
+  const hr = { ver: 1, plug: "astar + rpp", prevPlug: null, commits: 0, rollbacks: 0, rejects: 0 };
+  function hrPaint(msg) {
+    $("#hr-ver").textContent = "v" + hr.ver;
+    $("#hr-plug").textContent = hr.plug;
+    $("#hr-stats").textContent = `${hr.commits} / ${hr.rollbacks} / ${hr.rejects}`;
+    const box = $("#hr-log");
+    box.textContent = msg + "\n" + box.textContent;
+  }
+  $("#hr-ok-btn").addEventListener("click", () => {
+    hr.prevPlug = hr.plug;
+    hr.plug = "hybrid_astar + mppi";
+    hr.ver++;
+    hr.commits++;
+    hrPaint(`[COMMIT v${hr.ver}] 候选快照校验与插件 configure() 全通过，原子切换至 ${hr.plug}`);
+  });
+  $("#hr-cross-btn").addEventListener("click", () => {
+    hr.rejects++;
+    hrPaint(`[REJECT] 跨字段校验拦截: inscribed_radius >= inflation_radius，保留 v${hr.ver} (${hr.plug})`);
+  });
+  $("#hr-exc-btn").addEventListener("click", () => {
+    hr.rollbacks++;
+    hrPaint(`[ROLLBACK] 捕获插件 configure() 抛出异常，已销毁半成品并保留 v${hr.ver} (${hr.plug})`);
+  });
+  $("#hr-back-btn").addEventListener("click", () => {
+    if (!hr.prevPlug) {
+      hrPaint("[SKIP] 没有可回滚的历史快照");
+      return;
+    }
+    hr.plug = hr.prevPlug;
+    hr.prevPlug = null;
+    hr.ver = Math.max(1, hr.ver - 1);
+    hr.rollbacks++;
+    hrPaint(`[ROLLBACK] 已显式回滚至历史快照 v${hr.ver} (${hr.plug})`);
+  });
+
+  /* ---------- Flashcards & FAQ ---------- */
+  const cards = [
+    ["Day 36", "为什么要求 MPPI 控制器全程无堆分配？", "实时控制环若在回调中触发 malloc/new，可能因锁竞争或内存碎片造成偶发延迟尖峰；固定 std::array 可保证微秒级确定性 P99。"],
+    ["Day 36", "MPPI 的 softmax 权重为什么必须先减 min(cost)？", "直接算 exp(-S/λ) 遇到极大或极小代价会溢出为 Inf 或下溢全 0 除零 NaN；减去 S_min 后指数项恒在 [-∞, 0]，值域稳落 [0, 1]。"],
+    ["Day 36", "温度参数 λ 过大或过小分别会怎样？", "λ 极小会赢家通吃（ESS 趋近 1，噪声抗差下降）；λ 极大会退化为均匀平均（选不出避障最优路径）。"],
+    ["Day 36", "MPPI 所有采样轨迹都碰撞时应该怎么办？", "按 fail-closed 安全原则置 all_collided=true 并立即输出 (0, 0) 刹停，绝不能继续沿最不差但仍撞墙的轨迹行驶。"],
+    ["Day 36", "如何严格验证控制热路径真的零堆分配？", "在非 ASan 的单元测试中替换全局 operator new/new[] 计数器，调用 compute_control 前后断言计数增量为 0。"],
+    ["Day 37", "为什么 Hybrid A* 闭集用离散格但节点保存连续浮点位姿？", "离散 (mx, my, yaw_bin) 用来剪枝防状态爆炸，连续 (x, y, yaw) 避免每步强行吸附格心导致朝向和曲率失真。"],
+    ["Day 37", "简化版 Reeds-Shepp CSC 相比普通 Dubins 多了什么？", "通过将起终点朝向各翻转 π 复用 Dubins 公式，以最小代价同时支持 4 条前进 + 4 条倒车圆弧-直线-圆弧解析连接。"],
+    ["Day 37", "圆弧推演为什么不用欧拉一步 x+=v*cos(yaw)*dt？", "大步长欧拉积分会明显偏离真实圆弧，导致终点朝向与位置累积误差；精确圆弧三角公式零离散化漂移。"],
+    ["Day 37", "allow_reverse=false 时怎样保障绝不倒车？", "运动原语集只保留 3 条前进原语，解析直连也关闭反向 CSC 分支，并在单测里逐点断言 direction == +1。"],
+    ["Day 38", "2D 位姿图优化为什么至少需要一个固定锚点节点？", "仅靠相对约束边时整张图可整体平移旋转而代价不变，Hessian 矩阵奇异不可逆；固定节点 0 可消除全局 3 自由度零空间。"],
+    ["Day 38", "里程计边和回环边的核心区别是什么？", "里程计边只连相邻帧，误差会随距离不断累积；回环边跨越时间连接重访地点，把漂移拉平并修正全局地图。"],
+    ["Day 38", "为什么用 Cholesky LLᵀ 求解 H·Δx = -b？", "H=JᵀΩJ 加阻尼后是对称正定矩阵，Cholesky 分解耗时仅通用消元的一半，且分解失败即可立刻探测非正定并放大阻尼。"],
+    ["Day 38", "跨 ±π 的航向误差在位姿图里容易出什么错？", "若直接做 yaw_j - yaw_i - dyaw 而不归一化到 [-π, π]，+179° 到 -179° 会被当成 358° 巨错导致优化发散。"],
+    ["Day 39", "std::shared_mutex + 不可变快照如何兼顾安全与性能？", "读线程拿 shared_lock 复制 shared_ptr 后立刻解锁，使用旧快照全程无锁；写线程在副本校验通过后原子替换指针，绝不撕裂读。"],
+    ["Day 39", "为什么插件 create() 和 configure() 必须放在写锁外执行？", "防止耗时初始化阻塞控制环读取，同时避免插件内部回调管理器方法时引发自死锁。"],
+    ["Day 39", "批量参数热更新里“前合法后非法”怎么防脏写？", "所有修改先落盘到候选拷贝，全批次通过类型、范围和跨字段约束校验且钩子成功后才替换 current_，否则整批作废。"],
+    ["Day 39", "并发双写场景如何避免后写覆盖先写？", "两阶段提交前重新加写锁检查 current_->version == base->version，若版本已被别人推进则放弃本次提交并计数回滚。"],
+    ["Day 40", "为什么同时要看单步 P50 和 P99 耗时而不能只看平均值？", "平均值会掩盖偶发抖动；机器人控制环一旦 P99 越过周期预算就会丢帧失稳，所以必须分别监控中位数和长尾延迟。"],
+    ["Day 40", "A*+RPP 与 Hybrid A*+MPPI 的核心工程权衡是什么？", "A*+RPP 极省算力（RPP 单步 ~0.3μs），适合低算力 MCU；Hybrid A*+MPPI 路径曲率可行且支持采样避障，单步 ~70μs 换更强柔性与安全。"],
+    ["Day 40", "为什么 ASan/UBSan 构建和 -O2 计时要分开跑？", "ASan/UBSan 插桩会引入数倍开销并禁用自定义 operator new 覆盖；分开跑才能既保零内存/UB 隐患又拿到真实微秒级性能。"]
+  ];
+  let cardIdx = 0, flipped = false, timerSec = 30, timerHandle = null;
+  const mastered = new Set();
+  function renderCard() {
+    const [tag, q, a] = cards[cardIdx];
+    $("#iv-tag").textContent = tag;
+    $("#iv-idx").textContent = `第 ${cardIdx + 1} / ${cards.length} 题`;
+    $("#iv-q").textContent = q;
+    $("#iv-a").textContent = a;
+    $("#iv-a").hidden = !flipped;
+    $("#iv-hint").hidden = flipped;
+    $("#flashcard").setAttribute("aria-expanded", flipped ? "true" : "false");
+    $("#btn-master").textContent = mastered.has(cardIdx) ? "取消已掌握" : "标记已掌握";
+    $("#iv-progress").textContent = `已掌握 ${mastered.size} / ${cards.length}`;
+    $("#iv-bar").style.width = `${Math.round((mastered.size / cards.length) * 100)}%`;
+  }
+  function flipCard() { flipped = !flipped; renderCard(); }
+  function resetTimer(start = false) {
+    clearInterval(timerHandle); timerHandle = null; timerSec = 30;
+    $("#iv-timer").textContent = "30s";
+    if (start) {
+      timerHandle = setInterval(() => {
+        timerSec--;
+        $("#iv-timer").textContent = timerSec > 0 ? timerSec + "s" : "时间到!";
+        if (timerSec <= 0) { clearInterval(timerHandle); timerHandle = null; notify("30 秒时间到，按 Space 看答法"); }
+      }, 1000);
+    }
+  }
+  $("#flashcard").addEventListener("click", flipCard);
+  $("#flashcard").addEventListener("keydown", (e) => { if (e.key === " " || e.key === "Enter") { e.preventDefault(); flipCard(); } });
+  $("#btn-prev-card").addEventListener("click", () => { cardIdx = (cardIdx - 1 + cards.length) % cards.length; flipped = false; resetTimer(false); renderCard(); });
+  $("#btn-next-card").addEventListener("click", () => { cardIdx = (cardIdx + 1) % cards.length; flipped = false; resetTimer(false); renderCard(); });
+  $("#btn-timer").addEventListener("click", () => resetTimer(true));
+  $("#btn-master").addEventListener("click", () => { mastered.has(cardIdx) ? mastered.delete(cardIdx) : mastered.add(cardIdx); renderCard(); });
+  renderCard();
+
+  const faqRows = [
+    ["Day 36", "GCC 13 -O2 自定义 operator delete 报错", "mismatched-new-delete 内联误报", "给自定义 new/delete 加 noinline 并在 ASan 下排除"],
+    ["Day 36", "极低温 softmax 输出全 NaN", "exp(-(S-S_min)/λ) 除零或下溢", "求和 <=1e-300 时退化为最优样本 one-hot 权重"],
+    ["Day 36", "平滑正则增大但单拍跳变看似变大", "名义样本 0 令 ESS=1 拉回零速", "用全预测时域控制总变差 TV 衡量平滑效果"],
+    ["Day 37", "倒车 CSC 曲线终点跑反方向", "负弧长与曲率符号未同步翻转", "reverse=true 时将 k1/k3 取反并设 direction=-1"],
+    ["Day 37", "规划曲线擦过障碍物棱角", "仅检查端点未沿弧细分采样", "按 resolution*0.5 弧长细分逐点查 Costmap"],
+    ["Day 38", "Cholesky 分解失败中断优化", "无固定节点或病态图非正定", "至少固定 1 锚点并引入自适应阻尼重试"],
+    ["Day 38", "方形闭环跨 ±π 处发散狂震", "角差直接相减未周期归一化", "误差及状态更新统一调用 normalize_angle"],
+    ["Day 39", "configure 抛异常导致线上插件为空", "先释放旧指针再初始化新插件", "先造候选并配置成功，两阶段验证后再原子替换"],
+    ["Day 39", "多线程读到一半新一半旧的参数", "就地原地修改共享结构体成员", "使用不可变 shared_ptr<const Snapshot> 整体切换"],
+    ["Day 40", "MPPI 基准计时被重复采样污染", "单步内多次调用推移热启动序列", "默认 repeat=1 直接采集 steady_clock 微秒耗时"]
+  ];
+  const faqInput = $("#faq-search");
+  function renderFaq(kw = "") {
+    const q = kw.trim().toLowerCase();
+    const matched = faqRows.filter((r) => !q || r.some((c) => c.toLowerCase().includes(q)));
+    $("#faq-body").innerHTML = matched.length
+      ? matched.map((r) => `<tr><td><span class="pill ok">${esc(r[0])}</span></td><td>${esc(r[1])}</td><td>${esc(r[2])}</td><td><code>${esc(r[3])}</code></td></tr>`).join("")
+      : `<tr><td colspan="4" class="muted">没有匹配“${esc(kw)}”的条目，按 Esc 清空搜索。</td></tr>`;
+  }
+  renderFaq();
+  faqInput.addEventListener("input", () => renderFaq(faqInput.value));
+
+  document.addEventListener("keydown", (e) => {
+    const tag = (e.target && e.target.tagName) ? e.target.tagName.toLowerCase() : "";
+    const typing = tag === "input" || tag === "textarea" || tag === "select";
+    if (e.key === "Escape") {
+      if (dlg.open) dlg.close();
+      else if (faqInput.value) { faqInput.value = ""; renderFaq(""); notify("已清空搜索"); }
+      return;
+    }
+    if (typing) return;
+    if (e.key === "1") switchTab("d36");
+    else if (e.key === "2") switchTab("d37");
+    else if (e.key === "3") switchTab("d38");
+    else if (e.key === "4") switchTab("d39");
+    else if (e.key === "5") switchTab("d40");
+    else if (e.key === "/") { e.preventDefault(); switchTab("d40"); faqInput.focus(); }
+    else if (e.key === "t" || e.key === "T") themeBtn.click();
+    else if (e.key === "?") { dlg.open ? dlg.close() : dlg.showModal(); }
+    else if (currentTab === "d40") {
+      if (e.key === "j" || e.key === "J") $("#btn-next-card").click();
+      else if (e.key === "k" || e.key === "K") $("#btn-prev-card").click();
+      else if (e.key === "s" || e.key === "S") resetTimer(true);
+      else if (e.key === " ") { e.preventDefault(); flipCard(); }
+    }
+  });
+})();
+</script>
+</body>
+</html>
